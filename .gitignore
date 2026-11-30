@@ -1,0 +1,15 @@
+# Tabs reais (direitos autorais) ficam só locais
+tabs-locais/
+
+# Saídas de teste
+out.png
+*.png
+
+# Sistema/editor
+Thumbs.db
+desktop.ini
+.vscode/
+.claude/settings.local.json
+
+# Capturas NAM de terceiros (os pesos usados já estão embutidos no HTML)
+Captura NAM/
