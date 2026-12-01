@@ -1,0 +1,53 @@
+/* TabReader · tokens do design system (ver prototipos/design-system.html)
+   O código usa sempre o token (ex.: var(--accent)), nunca a cor direta.
+   Tema: html[data-theme="light"|"dark"], escolhido em js/tema.js (Automático segue o sistema). */
+:root{
+  /* tema claro: "cartaz" */
+  --bg:#F3EBDD;          /* fundo da página (papel) */
+  --surface:#EAE0CF;     /* painéis */
+  --surface-2:#E0D4BF;   /* trilhas, vazios, hover */
+  --text:#111111;
+  --text-2:#4A4640;
+  --text-3:#6B6458;
+  --line:#CFC4B0;
+  --line-strong:#111111;
+  --inverse-bg:#111111; --inverse-text:#F3EBDD; --inverse-kicker:#F2B630;
+  --accent:#D52B1E; --on-accent:#FFFFFF; --accent-text:#B81F14;
+  --blue:#1F4FA8;  --on-blue:#FFFFFF;
+  --yellow:#F2B630; --on-yellow:#111111;
+  --success:#3E7A4C; --on-success:#FFFFFF;
+  --focus:#1F4FA8;
+  --neck-bg:#EDE3D1; --neck-ink:#111111; --neck-label:#7D766B;
+  --note-bg:#EDE3D1; --note-ink:#111111; --note-trail:#C9BFAE;
+  --cur-bg:#111111; --cur-ink:#F3EBDD;
+  --overlay:rgba(17,17,17,.55);
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  /* tema escuro: "palco" */
+  --bg:#0E0E0E; --surface:#171717; --surface-2:#232323;
+  --text:#F3EBDD; --text-2:#BDB5A6; --text-3:#8F887C;
+  --line:#2C2C2C; --line-strong:#F3EBDD;
+  --inverse-bg:#F3EBDD; --inverse-text:#111111; --inverse-kicker:#B81F14;
+  --accent:#D52B1E; --on-accent:#FFFFFF; --accent-text:#FF6B5E;
+  --blue:#5B86E0; --on-blue:#0E0E0E;
+  --yellow:#F2B630; --on-yellow:#111111;
+  --success:#6FB07A; --on-success:#0E0E0E;
+  --focus:#F2B630;
+  --neck-bg:#161616; --neck-ink:#E9E1D2; --neck-label:#8F887C;
+  --note-bg:#161616; --note-ink:#F3EBDD; --note-trail:#3A3630;
+  --cur-bg:#F3EBDD; --cur-ink:#111111;
+  --overlay:rgba(0,0,0,.6);
+  color-scheme:dark;
+}
+:root{
+  --font-display:'Jost',system-ui,sans-serif;       /* títulos, números grandes, graus */
+  --font-ui:'Inter',system-ui,sans-serif;           /* interface e texto */
+  --font-mono:'JetBrains Mono',ui-monospace,Consolas,monospace; /* tab e rótulos técnicos */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;--s8:64px;
+  --stroke:2px;
+  --radius:0;                                       /* cantos retos: regra do projeto */
+  --max:1200px;
+  --gutter:48px;
+}
+@media (max-width:700px){:root{--gutter:16px}}

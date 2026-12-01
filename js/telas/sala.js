@@ -1,0 +1,257 @@
+// TabReader · sala de prática (#/tocar/<id> e #/exercicio?...)
+import {$,esc,segHtml,bindSeg,setSeg,toast} from '../ui/dom.js';
+import {createNeck} from '../ui/braco.js';
+import {SNAME,NN,pcOf,noteName,degreeOf} from '../core/teoria.js';
+import {measureOf} from '../core/parser.js';
+import {EX_NOTE_PT,EX_NOTE} from '../core/gerador.js';
+import {SD1_MODES} from '../dados/sd1.js';
+import * as store from '../dados/store.js';
+import * as player from '../player.js';
+import * as motor from '../audio/motor.js';
+import * as sess from '../sessao.js';
+import {setTheme} from '../tema.js';
+
+const PLAY='<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M2 1 L17 10 L2 19 Z" fill="currentColor"/></svg>';
+const PAUSE='<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><rect x="2" y="1" width="5" height="18" fill="currentColor"/><rect x="11" y="1" width="5" height="18" fill="currentColor"/></svg>';
+let mode='praticar';
+
+export function render(view,sub){
+  const ctx=sess.open(sub);
+  if(!ctx){view.innerHTML=`<div class="wrap page"><h1 class="display-l">Não encontrei essa tab</h1><p class="muted" style="margin:12px 0 24px">Ela pode ter sido excluída.</p><a class="btn primary" href="#/tabs">Ir para Minhas tabs</a></div>`;return;}
+  const S=store.settings();
+  const isTab=ctx.kind==='tab';
+  if(!isTab&&mode==='ouvir')mode='praticar';
+  view.innerHTML=`
+  <div class="sala">
+    <header class="sala-top"><div class="wrap sala-top-in">
+      <div class="sala-id">
+        <a class="crumb" href="${ctx.back}">← ${esc(ctx.backLabel)}</a>
+        <div class="ttl"><h1 class="title">${esc(ctx.title)}</h1><span class="tag">${isTab?'TAB':'EXERCÍCIO'}</span></div>
+        ${ctx.subtitle?`<p class="small muted">${esc(ctx.subtitle)} · ${esc(ctx.ex.notes)}</p>`:''}
+      </div>
+      <div class="row">
+        ${segHtml('modo',[['ouvir','Ouvir'],['praticar','Praticar'],['palco','Palco']],mode,'Modo')}
+        <button class="btn" id="bSet" aria-haspopup="dialog">Ajustes</button>
+      </div>
+    </div></header>
+    ${ctx.rotina?`<div class="rot-band"><div class="wrap rot-in"><span><b>Rotina de hoje</b> · passo ${ctx.rot+1} de ${ctx.rotina.steps.length} · meta ${ctx.target} BPM</span>
+      <button class="btn solid" id="bStep">Concluir passo →</button></div></div>`:''}
+    <div class="wrap sala-main">
+      <div class="now" id="now" aria-live="polite"></div>
+      <div class="neck-wrap"><svg id="neck" class="neck" role="img" aria-label="Braço da guitarra"></svg></div>
+      <div class="tabtext" id="tabtext" aria-hidden="true"><pre></pre><span class="cur"></span></div>
+      <section class="pratica" id="pratica" aria-label="Trechos">
+        <div class="tl-h"><span id="secLbl"></span><span id="doneLbl"></span></div>
+        <div class="tl" id="tl" role="group" aria-label="Frases (1 clique seleciona; com uma frase selecionada, outro clique seleciona o intervalo)"></div>
+        <div class="row tl-acts">
+          <button class="btn" id="bAll">Tudo</button>
+          ${isTab?'<button class="btn" id="bDone">✓ Marcar trecho como dominado</button>':''}
+          <span class="small muted" id="bestLbl"></span>
+        </div>
+      </section>
+    </div>
+    <footer class="transport"><div class="wrap transport-in">
+      <div class="tp-main">
+        <button class="icon-btn" id="bPrev" aria-label="Nota anterior (←)">‹</button>
+        <button class="play-btn" id="bPlay" aria-label="Tocar (espaço)">${PLAY}</button>
+        <button class="icon-btn" id="bNext" aria-label="Próxima nota (→)">›</button>
+      </div>
+      <div class="tempo">
+        <span class="v"><b id="pct"></b><span id="bpmTxt"></span></span>
+        <input type="range" id="speed" min="40" max="130" step="5" aria-label="Velocidade em porcentagem">
+      </div>
+      <div class="chips">
+        <button class="chip" data-k="loop" aria-pressed="${S.loop}">Loop</button>
+        <button class="chip" data-k="countIn" aria-pressed="${S.countIn}">Contagem</button>
+        <button class="chip" data-k="metro" aria-pressed="${S.metro}">Metrônomo</button>
+        <button class="chip" data-k="sound" aria-pressed="${S.sound}">Som</button>
+        <button class="chip" id="bProg" aria-pressed="${!!ctx.prog}" title="Começa em 60% e sobe 5% a cada volta, até 100%">Progressivo</button>
+      </div>
+      <button class="tone" id="bTone" aria-haspopup="dialog"></button>
+    </div></footer>
+    <dialog class="sheet" id="dlg" aria-labelledby="dlgT"></dialog>
+  </div>`;
+
+  const neckSvg=$('#neck',view),neck=createNeck(neckSvg);
+  const P=player.P;
+  const nowEl=$('#now',view),tl=$('#tl',view),tabtext=$('#tabtext',view);
+
+  /* ---------- braço ---------- */
+  function buildNeck(){
+    const notes=(P.sec?P.steps.slice(P.sec.a,P.sec.b+1):P.steps).flatMap(s=>s.notes);
+    neck.build({notes,label:ctx.label,key:ctx.key,scale:ctx.scale,showTonic:!isTab||ctx.label==='degree',
+      scalePcs:isTab?null:ctx.ex.pcs,range:S.range,ghost:S.ghost,exercise:!isTab});
+    if(P.idx>=0&&!player.counting())drawStep(P.idx);
+  }
+  function drawStep(i){
+    neck.render(i,{steps:P.steps,a:player.secA(),b:player.secB(),loop:S.loop&&!!P.sec});
+    const st=P.steps[i];
+    const deg=n=>degreeOf(n,ctx.key,ctx.scale);
+    const tech=n=>n.tech==='h'?' · hammer-on':n.tech==='p'?' · pull-off':n.tech==='s'?' · slide':'';
+    const extra=n=>(n.bendTo!=null?' · bend':'')+(n.vib?' · vibrato':'');
+    const first=st.notes[0];
+    nowEl.innerHTML=`<span class="deg">${esc(neck.label(first))}</span><b>${st.notes.map(noteName).join(' + ')}</b>`+
+      st.notes.map(n=>`<span class="det">corda ${n.string+1} (${SNAME[n.string]}) · casa ${n.fret}${(!isTab||ctx.label==='degree')?' · grau '+deg(n):''}${tech(n)}${extra(n)}</span>`).join('');
+    drawCursor(i);markNow();
+  }
+  function drawIdle(){
+    neck.clear();
+    nowEl.innerHTML=`<span class="deg idle">▶</span><b>Pronto</b><span class="det">${isTab?'Aperte tocar ou use ‹ ›':'Notas: '+esc(ctx.ex.notes)}</span>`;
+  }
+  function drawCount(n){
+    neck.renderCount(P.steps[player.secA()].notes);
+    nowEl.innerHTML=`<span class="deg count">${n}</span><b>Contagem</b><span class="det">primeira nota: corda ${P.steps[player.secA()].notes[0].string+1}, casa ${P.steps[player.secA()].notes[0].fret}</span>`;
+  }
+
+  /* ---------- tab em texto com cursor ---------- */
+  const blocks=ctx.parsed.blocks;let curBlock=-1;
+  function drawCursor(i){
+    const g=P.steps[i].gcol;let bi=0;
+    for(let q=0;q<blocks.length;q++)if(blocks[q].offset<=g)bi=q;
+    const b=blocks[bi],pre=$('pre',tabtext),c=$('.cur',tabtext);
+    if(bi!==curBlock){pre.textContent=b.lines.join('\n');curBlock=bi;}
+    const col=g-b.offset+b.prefix[0];
+    c.style.setProperty('--col',col);c.hidden=false;
+    const cx=c.offsetLeft,w=tabtext.clientWidth;
+    if(cx<tabtext.scrollLeft+40||cx>tabtext.scrollLeft+w-60)tabtext.scrollLeft=Math.max(0,cx-w/2);
+  }
+  $('pre',tabtext).textContent=blocks[0].lines.join('\n');curBlock=0;$('.cur',tabtext).hidden=true;
+
+  /* ---------- linha do tempo das frases ---------- */
+  function drawTimeline(){
+    const done=sess.doneSet(),sec=P.sec;
+    tl.innerHTML=ctx.phrases.map((p,i)=>{
+      const inS=!sec||(i>=sec.pa&&i<=sec.pb);
+      return `<button class="seg-ph${inS&&sec?' in':''}${done.has(i)?' done':''}" data-i="${i}" style="flex:${player.phraseSpan(p)}" aria-pressed="${!!sec&&inS}" title="Frase ${i+1} · notas ${p.a+1}–${p.b+1}"><span>${i+1}</span></button>`;
+    }).join('');
+    const bars=ctx.parsed.bars,m=(p)=>bars.length?' · c. '+measureOf(P.steps[p.a].gcol,bars)+'–'+measureOf(P.steps[p.b].gcol,bars):'';
+    $('#secLbl',view).innerHTML=sec?`<b>${sec.pa===sec.pb?'Frase '+(sec.pa+1):'Frases '+(sec.pa+1)+'–'+(sec.pb+1)}</b> em loop${m({a:sec.a,b:sec.b})}`:`<b>Solo inteiro</b> · ${ctx.phrases.length} frases`;
+    $('#doneLbl',view).textContent=isTab?`${done.size} de ${ctx.phrases.length} dominadas`:'';
+    const best=sess.bestBpm();$('#bestLbl',view).textContent=best?`Melhor tempo: ${best} BPM`:'';
+    markNow();
+  }
+  function markNow(){
+    const i=P.idx;
+    tl.querySelectorAll('.seg-ph').forEach(b=>{const p=ctx.phrases[+b.dataset.i];b.classList.toggle('now',i>=p.a&&i<=p.b);});
+  }
+  tl.addEventListener('click',e=>{
+    const b=e.target.closest('.seg-ph');if(!b)return;
+    const i=+b.dataset.i,sec=P.sec,one=sec&&sec.pa===sec.pb;
+    if(one&&sec.pa!==i)sess.selectPhrases(sec.pa,i);else sess.selectPhrases(i,i);
+  });
+  $('#bAll',view).onclick=()=>sess.selectPhrases(null);
+  const bDone=$('#bDone',view);
+  if(bDone)bDone.onclick=()=>{const on=sess.toggleDone();toast(on?'Marcado como dominado':'Desmarcado');drawTimeline();};
+
+  /* ---------- transporte ---------- */
+  const bPlay=$('#bPlay',view),speed=$('#speed',view);
+  const setPlayIcon=()=>{bPlay.innerHTML=P.playing?PAUSE:PLAY;bPlay.setAttribute('aria-label',P.playing?'Pausar (espaço)':'Tocar (espaço)');};
+  function drawSpeed(){
+    speed.value=ctx.speed;
+    $('#pct',view).textContent=ctx.speed+'%';
+    $('#bpmTxt',view).textContent=`${sess.bpm()} de ${ctx.target} BPM`;
+  }
+  bPlay.onclick=player.toggle;
+  $('#bPrev',view).onclick=player.prev;
+  $('#bNext',view).onclick=player.next;
+  speed.oninput=()=>{sess.setSpeed(+speed.value);drawSpeed();};
+  view.querySelectorAll('.chip[data-k]').forEach(c=>c.onclick=()=>{
+    const k=c.dataset.k,v=!(c.getAttribute('aria-pressed')==='true');
+    c.setAttribute('aria-pressed',String(v));store.setSetting(k,v);
+    if(k==='sound'){if(v)motor.ensureAudio();else motor.stopAll();}
+    if(k==='metro'||k==='countIn'){if(v)motor.ensureAudio();player.metroResync();}
+    if(k==='loop')drawTimeline();
+  });
+  $('#bProg',view).onclick=e=>{
+    ctx.prog=!ctx.prog;e.currentTarget.setAttribute('aria-pressed',String(ctx.prog));
+    if(ctx.prog&&ctx.speed>60){sess.setSpeed(60);drawSpeed();}
+    toast(ctx.prog?'Treino progressivo: +5% a cada volta, até 100%':'Treino progressivo desligado');
+  };
+  const drawTone=()=>{$('#bTone',view).innerHTML=S.timbre==='sd1'?`<b>Boss SD-1</b><span>${esc(SD1_MODES[S.sd1].name)} · AC30</span>`:'<b>Guitarra limpa</b><span>sem pedal</span>';};
+
+  /* ---------- modos ---------- */
+  function applyMode(){
+    $('#pratica',view).hidden=mode==='ouvir';
+    if(mode==='ouvir'&&P.sec)sess.selectPhrases(null);
+  }
+  bindSeg(view,'modo',v=>{
+    if(v==='palco'){
+      try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});}catch(e){}
+      location.hash='#/palco/'+sub;return;
+    }
+    mode=v;applyMode();
+  });
+
+  /* ---------- ajustes ---------- */
+  const dlg=$('#dlg',view);
+  function openSettings(){
+    dlg.innerHTML=`<header><h2 class="heading" id="dlgT">Ajustes</h2><button class="icon-btn" id="dClose" aria-label="Fechar">✕</button></header>
+    <div class="body">
+      <div class="field"><span class="label">Timbre</span>${segHtml('timbre',[['sd1','Boss SD-1'],['clean','Guitarra limpa']],S.timbre,'Timbre')}</div>
+      <label class="field" ${S.timbre==='sd1'?'':'hidden'} id="fSd1"><span class="label">Modo do SD-1</span>
+        <select class="select" id="dSd1">${Object.entries(SD1_MODES).map(([k,m])=>`<option value="${k}" ${k===S.sd1?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>
+      <div class="field"><span class="label">Dentro das notas</span>${segHtml('label',[['fret','Casa'],['degree','Grau'],['name','Nota']],ctx.label,'Dentro das notas')}</div>
+      <label class="field" id="fKey" ${isTab&&ctx.label==='degree'?'':'hidden'}><span class="label">Tom (para os graus)</span>
+        <select class="select" id="dKey">${EX_NOTE_PT.map((n,i)=>`<option value="${i}" ${i===ctx.key?'selected':''}>${n} (${EX_NOTE[i]})</option>`).join('')}</select></label>
+      <label class="field"><span class="label">Tempo original (BPM)</span><input class="input" type="number" id="dTarget" min="30" max="300" value="${ctx.target}"></label>
+      <div class="field"><span class="label">Respiro entre repetições</span>${segHtml('rest',[['0','Nenhum'],['1','1 tempo'],['2','2 tempos'],['4','1 compasso']],S.rest,'Respiro')}</div>
+      ${isTab?`<div class="field"><span class="label">Colunas por tempo</span>${segHtml('cpb',[['2','2'],['4','4'],['8','8']],P.cpb,'Colunas por tempo')}</div>
+      <div class="field"><span class="label">Espaçamento</span>${segHtml('spacing',[['prop','Proporcional à tab'],['uni','Uniforme']],S.spacing,'Espaçamento')}</div>`:''}
+      <div class="field"><span class="label">Braço</span>${segHtml('range',[['fit','Ajustado ao trecho'],['full','Completo']],S.range,'Braço')}</div>
+      <div class="field"><span class="label">Notas do trecho</span>${segHtml('ghost',[['1','Mostrar'],['0','Esconder']],S.ghost?'1':'0','Notas do trecho')}</div>
+      <div class="field full"><span class="label">Tema</span>${segHtml('theme',[['auto','Automático'],['light','Claro'],['dark','Escuro']],S.theme,'Tema')}</div>
+    </div>`;
+    $('#dClose',dlg).onclick=()=>dlg.close();
+    bindSeg(dlg,'timbre',v=>{store.setSetting('timbre',v);$('#fSd1',dlg).hidden=v!=='sd1';motor.changeTimbre();drawTone();});
+    $('#dSd1',dlg).onchange=e=>{store.setSetting('sd1',e.target.value);motor.changeTimbre();drawTone();};
+    bindSeg(dlg,'label',v=>{ctx.label=v;$('#fKey',dlg).hidden=!(isTab&&v==='degree');buildNeck();});
+    $('#dKey',dlg).onchange=e=>{ctx.key=+e.target.value;buildNeck();};
+    $('#dTarget',dlg).onchange=e=>{sess.setTarget(+e.target.value);drawSpeed();};
+    bindSeg(dlg,'rest',v=>store.setSetting('rest',+v));
+    bindSeg(dlg,'cpb',v=>player.setCpb(+v));
+    bindSeg(dlg,'spacing',v=>{store.setSetting('spacing',v);player.relayout();drawTimeline();});
+    bindSeg(dlg,'range',v=>{store.setSetting('range',v);buildNeck();});
+    bindSeg(dlg,'ghost',v=>{store.setSetting('ghost',v==='1');buildNeck();});
+    bindSeg(dlg,'theme',v=>setTheme(v));
+    dlg.showModal();
+  }
+  $('#bSet',view).onclick=openSettings;
+  $('#bTone',view).onclick=openSettings;
+
+  /* ---------- rotina ---------- */
+  const bStep=$('#bStep',view);
+  if(bStep)bStep.onclick=()=>{
+    const r=ctx.rotina,total=r.steps.length;
+    store.routineMark(r.id,ctx.rot,total);
+    const next=ctx.rot+1;
+    if(next<total){location.hash='#/'+sess.exQuery(r.steps[next].p,{rot:next});}
+    else{toast('Rotina de hoje completa!');location.hash='#/exercicios';}
+  };
+
+  /* ---------- eventos do player ---------- */
+  const off=player.on((type,data)=>{
+    if(type==='step')drawStep(data);
+    else if(type==='count')drawCount(data);
+    else if(type==='play'||type==='pause')setPlayIcon();
+    else if(type==='section'){buildNeck();drawTimeline();if(P.idx>=0)drawStep(P.idx);}
+    else if(type==='loop'){sess.onLoopDone();drawSpeed();drawTimeline();}
+  });
+  const onKey=e=>{
+    if(dlg.open)return;
+    const tg=(e.target.tagName||'').toLowerCase();
+    if(tg==='input'&&e.target.type!=='range'||tg==='select'||tg==='textarea')return;
+    if(e.code==='Space'){e.preventDefault();player.toggle();}
+    else if(e.code==='ArrowRight'){e.preventDefault();player.next();}
+    else if(e.code==='ArrowLeft'){e.preventDefault();player.prev();}
+    else if(e.key==='Escape'&&P.sec)sess.selectPhrases(null);
+  };
+  document.addEventListener('keydown',onKey);
+  let rz=0,lastW=neckSvg.clientWidth;
+  const onResize=()=>{clearTimeout(rz);rz=setTimeout(()=>{if(neckSvg.clientWidth!==lastW){lastW=neckSvg.clientWidth;buildNeck();}},150);};
+  window.addEventListener('resize',onResize);
+
+  applyMode();buildNeck();drawTimeline();drawSpeed();drawTone();setPlayIcon();
+  if(P.idx>=0)drawStep(P.idx);else drawIdle();
+
+  return ()=>{off();document.removeEventListener('keydown',onKey);window.removeEventListener('resize',onResize);};
+}

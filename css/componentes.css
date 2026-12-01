@@ -1,0 +1,92 @@
+/* TabReader · componentes do design system */
+
+/* botões: altura mínima 44 px; primário vermelho no máximo um por tela */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:44px;padding:0 var(--s5);
+  font:600 14px var(--font-ui);border:var(--stroke) solid var(--line-strong);background:none;color:var(--text);
+  border-radius:var(--radius);text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--surface)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.solid{background:var(--text);border-color:var(--text);color:var(--bg)}
+.btn.ghost{border-color:transparent;text-decoration:underline;text-underline-offset:4px}
+.btn.big{min-height:52px;font-size:15px}
+.btn.wide{width:100%}
+.btn[disabled],.btn[aria-disabled="true"]{opacity:.4;cursor:not-allowed;filter:none}
+.icon-btn{width:44px;height:44px;display:inline-grid;place-items:center;border:1px solid var(--line);background:none;color:var(--text);font-size:18px}
+.icon-btn:hover{border-color:var(--line-strong)}
+
+/* escolha única (substitui selects com poucas opções) */
+.seg{display:inline-flex;flex-wrap:wrap;border:var(--stroke) solid var(--line-strong);max-width:100%}
+.seg button{min-height:40px;padding:0 14px;background:none;border:0;border-right:1px solid var(--line);font:500 13.5px var(--font-ui);color:var(--text)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+.seg.keys button{min-width:42px;padding:0}
+
+/* liga/desliga */
+.chip{display:inline-flex;align-items:center;gap:var(--s2);min-height:40px;padding:0 12px;border:1px solid var(--line);background:none;font:500 13px var(--font-ui);color:var(--text-2);white-space:nowrap}
+.chip[aria-pressed="true"]{border-color:var(--line-strong);color:var(--text)}
+.chip[aria-pressed="true"]::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
+
+/* etiquetas e estados */
+.tag{font:600 10px var(--font-mono);letter-spacing:.12em;padding:4px 7px;border:1px solid var(--line-strong);display:inline-block}
+.st{font:600 11px var(--font-mono);letter-spacing:.08em;padding:5px 8px;display:inline-block;white-space:nowrap}
+.st.dom{background:var(--success);color:var(--on-success)}
+.st.and{background:var(--yellow);color:var(--on-yellow)}
+.st.nov{border:1.5px solid var(--line-strong)}
+
+/* abas com sublinhado */
+.tabs{display:flex;gap:var(--s5);border-bottom:var(--stroke) solid var(--line-strong);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{background:none;border:0;padding:0 0 10px;margin-bottom:-2px;border-bottom:3px solid transparent;font:500 14px var(--font-ui);color:var(--text-2);white-space:nowrap}
+.tabs button[aria-pressed="true"]{border-bottom-color:var(--accent);color:var(--text);font-weight:600}
+.tabs em{font:600 11px var(--font-mono);font-style:normal;color:var(--text-3);margin-left:4px}
+
+/* campos */
+.input,.select,textarea.area{min-height:44px;border:var(--stroke) solid var(--line-strong);background:var(--bg);color:var(--text);padding:0 var(--s3);font:400 15px var(--font-ui);border-radius:0}
+.select{padding-right:var(--s5)}
+textarea.area{width:100%;min-height:260px;padding:var(--s3);font:400 13px/1.4 var(--font-mono);white-space:pre;overflow:auto;resize:vertical;display:block}
+.field{display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+.field>.label{margin:0}
+.grip{height:28px;display:flex;align-items:center;justify-content:center;border:var(--stroke) solid var(--line-strong);border-top:0;cursor:ns-resize;touch-action:none;user-select:none}
+.grip span{width:56px;height:3px;background:var(--text-3);box-shadow:0 -6px 0 var(--text-3)}
+.grip:hover span,.grip.drag span{background:var(--accent);box-shadow:0 -6px 0 var(--accent)}
+
+/* progresso por frase e linha do tempo */
+.prog{display:flex;gap:3px;height:10px}
+.prog i{flex:1;background:var(--surface-2);display:block}
+.prog i.d{background:var(--success)}
+.prog i.w{background:var(--yellow)}
+.prog.mini{height:8px;width:180px;gap:2px}
+
+/* bloco de destaque invertido */
+.inverse{background:var(--inverse-bg);color:var(--inverse-text)}
+.inverse .kicker{color:var(--inverse-kicker)}
+.inverse .meta{opacity:.75}
+.inverse .prog i{background:color-mix(in srgb,var(--inverse-text) 18%,transparent)}
+.inverse .prog i.d{background:var(--success)}
+.inverse .prog i.w{background:var(--yellow)}
+
+/* formas Bauhaus (ícones e capas) */
+.shape{flex:none;display:block}
+
+/* menu ⋯ */
+details.menu{position:relative}
+details.menu summary{list-style:none;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;color:var(--text-2);font-size:20px}
+details.menu summary::-webkit-details-marker{display:none}
+details.menu .pop{position:absolute;right:0;top:42px;z-index:20;background:var(--bg);border:var(--stroke) solid var(--line-strong);min-width:160px;display:flex;flex-direction:column}
+details.menu .pop button{background:none;border:0;text-align:left;padding:12px 14px;font:500 14px var(--font-ui);color:var(--text)}
+details.menu .pop button:hover{background:var(--surface)}
+details.menu .pop button.danger{color:var(--accent-text)}
+
+/* diálogo de ajustes */
+dialog.sheet{border:var(--stroke) solid var(--line-strong);background:var(--bg);color:var(--text);padding:0;width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 32px);margin:auto}
+dialog.sheet::backdrop{background:var(--overlay)}
+dialog.sheet header{display:flex;align-items:center;justify-content:space-between;padding:var(--s4) var(--s5);border-bottom:var(--stroke) solid var(--line-strong)}
+dialog.sheet .body{padding:var(--s5);display:grid;grid-template-columns:1fr 1fr;gap:var(--s5)}
+dialog.sheet .body .full{grid-column:1/-1}
+@media (max-width:700px){dialog.sheet .body{grid-template-columns:1fr}}
+
+/* aviso curto (toast) */
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--inverse-bg);color:var(--inverse-text);padding:12px 16px;font:500 14px var(--font-ui);z-index:60;max-width:calc(100vw - 32px)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

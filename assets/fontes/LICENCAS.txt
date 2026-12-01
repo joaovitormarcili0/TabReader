@@ -1,0 +1,7 @@
+Fontes usadas pelo TabReader (subconjunto latino, woff2, via Fontsource):
+
+- Jost — Indestructible Type* (Owen Earl). SIL Open Font License 1.1.
+- Inter — Rasmus Andersson. SIL Open Font License 1.1.
+- JetBrains Mono — JetBrains. SIL Open Font License 1.1.
+
+Texto da licença: https://openfontlicense.org/open-font-license-official-text/

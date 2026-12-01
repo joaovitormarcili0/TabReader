@@ -11,5 +11,11 @@ desktop.ini
 .vscode/
 .claude/settings.local.json
 
-# Capturas NAM de terceiros (os pesos usados já estão embutidos no HTML)
+# Capturas NAM de terceiros (os pesos usados já estão em js/dados/sd1.js)
 Captura NAM/
+
+# Originais grandes (a versão usada está em assets/)
+Logo/
+
+# Node (o projeto não tem dependências; só por garantia)
+node_modules/

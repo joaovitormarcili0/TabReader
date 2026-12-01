@@ -2,13 +2,41 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>TabReader</title>
-<meta http-equiv="refresh" content="0; url=leitor-tab.html">
-<link rel="canonical" href="leitor-tab.html">
-<style>html,body{margin:0;background:#0a0a0a;color:#f5f5f5;font-family:system-ui,sans-serif}a{color:#ff4053}p{padding:24px}</style>
+<meta name="description" content="Cole uma tablatura em ASCII e veja e ouça corda por corda: braço animado, frases em loop, exercícios de escalas e som de pedal capturado.">
+<meta name="theme-color" content="#0E0E0E" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F3EBDD" media="(prefers-color-scheme: light)">
+<link rel="icon" href="assets/icone.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fontes/jost-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fontes/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/componentes.css">
+<link rel="stylesheet" href="css/telas.css">
+<script>
+  /* aplica o tema antes de desenhar a página (evita piscar) */
+  try{const s=JSON.parse(localStorage.getItem('tabreader.v1')||'{}').settings||{};const t=s.theme||'auto';
+    document.documentElement.dataset.theme=t==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):t;}catch(e){}
+</script>
 </head>
 <body>
-<p>Abrindo o <a href="leitor-tab.html">TabReader</a>…</p>
+<a class="skip" href="#view">Pular para o conteúdo</a>
+<header class="nav">
+  <div class="nav-in">
+    <a class="logo" href="#/"><img src="assets/logo.webp" alt="TabReader — início" width="168" height="44"></a>
+    <nav class="links" aria-label="Principal">
+      <a href="#/tabs" data-r="tabs">Minhas tabs</a>
+      <a href="#/exercicios" data-r="exercicios">Exercícios</a>
+    </nav>
+    <div class="acts">
+      <button class="icon-btn" id="themeBtn" type="button">◐</button>
+      <a class="btn solid" href="#/nova">+ <span class="btn-label">Nova tab</span></a>
+    </div>
+  </div>
+</header>
+<main id="view" tabindex="-1"></main>
+<noscript><p class="wrap page">O TabReader precisa de JavaScript para funcionar.</p></noscript>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

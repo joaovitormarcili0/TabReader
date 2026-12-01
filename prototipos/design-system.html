@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabReader · Design system</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ================= TOKENS ================= */
+:root{
+  /* base — tema claro ("cartaz") */
+  --bg:#F3EBDD;          /* fundo da página (papel) */
+  --surface:#EAE0CF;     /* blocos e painéis */
+  --surface-2:#E0D4BF;   /* hover, trilhas, vazios */
+  --text:#111111;        /* texto principal */
+  --text-2:#4A4640;      /* texto de apoio */
+  --text-3:#6B6458;      /* rótulos, metadados */
+  --line:#CFC4B0;        /* divisórias finas */
+  --line-strong:#111111; /* contornos de botão, régua de seção */
+  --inverse-bg:#111111;  /* blocos de destaque ("continuar") */
+  --inverse-text:#F3EBDD;
+  --inverse-kicker:#F2B630;
+  --accent:#D52B1E;      /* ação principal e "está tocando" */
+  --on-accent:#FFFFFF;
+  --accent-text:#B81F14; /* vermelho usado como texto */
+  --blue:#1F4FA8;  --on-blue:#FFFFFF;
+  --yellow:#F2B630; --on-yellow:#111111;
+  --success:#3E7A4C; --on-success:#FFFFFF;
+  --focus:#1F4FA8;
+  /* braço */
+  --neck-bg:#EDE3D1; --neck-ink:#111111; --neck-label:#7d766b;
+  --note-bg:#EDE3D1; --note-ink:#111111; --note-trail:#C9BFAE;
+  --cur-bg:#111111; --cur-ink:#F3EBDD;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  /* tema escuro ("palco") */
+  --bg:#0E0E0E; --surface:#171717; --surface-2:#232323;
+  --text:#F3EBDD; --text-2:#BDB5A6; --text-3:#8F887C;
+  --line:#2C2C2C; --line-strong:#F3EBDD;
+  --inverse-bg:#F3EBDD; --inverse-text:#111111; --inverse-kicker:#B81F14;
+  --accent:#D52B1E; --on-accent:#FFFFFF; --accent-text:#FF6B5E;
+  --blue:#5B86E0; --on-blue:#0E0E0E;
+  --yellow:#F2B630; --on-yellow:#111111;
+  --success:#6FB07A; --on-success:#0E0E0E;
+  --focus:#F2B630;
+  --neck-bg:#161616; --neck-ink:#E9E1D2; --neck-label:#8F887C;
+  --note-bg:#161616; --note-ink:#F3EBDD; --note-trail:#3A3630;
+  --cur-bg:#F3EBDD; --cur-ink:#111111;
+  color-scheme:dark;
+}
+:root{
+  --font-display:'Jost',system-ui,sans-serif;   /* títulos: geométrica, estilo Futura */
+  --font-ui:'Inter',system-ui,sans-serif;       /* interface e texto */
+  --font-mono:'JetBrains Mono',ui-monospace,monospace; /* rótulos técnicos e a tab */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;--s8:64px;
+  --radius:0;                                   /* cantos retos: regra do projeto */
+  --stroke:2px;
+}
+/* ================= PÁGINA ================= */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:var(--font-ui)}
+body{transition:background .2s,color .2s}
+.wrap{max-width:1200px;margin:0 auto;padding:var(--s6) var(--s7) var(--s8)}
+header.top{display:flex;align-items:center;justify-content:space-between;padding-bottom:var(--s5);border-bottom:var(--stroke) solid var(--line-strong)}
+.brand{display:flex;align-items:baseline;gap:var(--s3)}
+.brand b{font:600 28px var(--font-display);letter-spacing:-.01em}
+.brand span{font:600 11px var(--font-mono);letter-spacing:.14em;color:var(--accent-text)}
+.kicker{font:600 11px var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--accent-text)}
+h1{font:600 56px/1 var(--font-display);letter-spacing:-.015em;margin:var(--s6) 0 var(--s3)}
+h2{font:600 28px var(--font-display);margin-bottom:var(--s2)}
+h3{font:600 18px var(--font-display);margin-bottom:var(--s2)}
+p.lead{font:400 17px/1.6 var(--font-ui);color:var(--text-2);max-width:720px}
+section{margin-top:var(--s8)}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;border-bottom:var(--stroke) solid var(--line-strong);padding-bottom:var(--s3);margin-bottom:var(--s5)}
+.sec-h .num{font:600 13px var(--font-mono);color:var(--text-3)}
+.note{font:400 14px/1.55 var(--font-ui);color:var(--text-2);max-width:760px;margin-bottom:var(--s5)}
+.grid{display:grid;gap:var(--s5)}
+.g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}.g5{grid-template-columns:repeat(5,1fr)}
+.lbl{font:600 11px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);margin-bottom:var(--s2);display:block}
+
+/* tema */
+.theme{display:flex;border:var(--stroke) solid var(--line-strong)}
+.theme button{font:500 14px var(--font-ui);padding:10px 16px;background:none;border:0;color:var(--text);cursor:pointer}
+.theme button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+
+/* princípios */
+.pr{border-top:var(--stroke) solid var(--line-strong);padding-top:var(--s3)}
+.pr b{font:600 30px var(--font-display);display:block}
+.pr h3{margin-top:var(--s2)}
+.pr p{font:400 14px/1.5 var(--font-ui);color:var(--text-2)}
+
+/* cores */
+.sw{border:1px solid var(--line)}
+.sw .chip{height:84px;display:flex;align-items:flex-end;padding:var(--s2) var(--s3);font:600 12px var(--font-mono)}
+.sw .meta{padding:var(--s3);font:400 12.5px/1.5 var(--font-ui);color:var(--text-2);background:var(--bg)}
+.sw .meta b{display:block;font:600 13px var(--font-mono);color:var(--text)}
+.sw .meta code{font:400 12px var(--font-mono);color:var(--text-3)}
+.ratio{font:600 11px var(--font-mono);padding:2px 6px;margin-left:6px}
+.ratio.ok{background:var(--success);color:var(--on-success)}
+.ratio.big{background:var(--yellow);color:var(--on-yellow)}
+.ratio.no{background:var(--accent);color:var(--on-accent)}
+
+/* tipografia */
+.type-row{display:grid;grid-template-columns:200px 1fr;gap:var(--s5);align-items:baseline;padding:var(--s4) 0;border-bottom:1px solid var(--line)}
+.type-row .spec{font:400 12.5px/1.5 var(--font-mono);color:var(--text-3)}
+.fam{border:1px solid var(--line);padding:var(--s4)}
+.fam .big{font-size:44px;line-height:1.1;margin:var(--s2) 0}
+
+/* espaço */
+.space{display:flex;align-items:flex-end;gap:var(--s5)}
+.space div{text-align:center;font:600 11px var(--font-mono);color:var(--text-3)}
+.space i{display:block;background:var(--accent);margin:0 auto var(--s2)}
+
+/* formas */
+.shape{border-top:1px solid var(--line);padding-top:var(--s3)}
+.shape svg{display:block;margin-bottom:var(--s3)}
+.shape p{font:400 13.5px/1.45 var(--font-ui);color:var(--text-2)}
+
+/* componentes */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);height:44px;padding:0 var(--s5);font:600 14px var(--font-ui);border:var(--stroke) solid var(--line-strong);background:none;color:var(--text);border-radius:var(--radius);cursor:pointer;white-space:nowrap}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.solid{background:var(--text);border-color:var(--text);color:var(--bg)}
+.btn.ghost{border-color:transparent;text-decoration:underline;text-underline-offset:4px}
+.btn:focus-visible,.seg button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.demo{display:flex;flex-wrap:wrap;gap:var(--s3);align-items:center;padding:var(--s5);border:1px solid var(--line)}
+.seg{display:inline-flex;border:var(--stroke) solid var(--line-strong)}
+.seg button{font:500 13.5px var(--font-ui);padding:9px 14px;background:none;border:0;border-right:1px solid var(--line);color:var(--text)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--text);color:var(--bg)}
+.chipt{display:inline-flex;align-items:center;gap:var(--s2);font:500 13px var(--font-ui);padding:9px 12px;border:1px solid var(--line);color:var(--text-2)}
+.chipt.on{border-color:var(--line-strong);color:var(--text)}
+.chipt.on::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.tag{font:600 10px var(--font-mono);letter-spacing:.12em;padding:4px 7px;border:1px solid var(--line-strong)}
+.st{font:600 11px var(--font-mono);letter-spacing:.08em;padding:5px 8px}
+.st.dom{background:var(--success);color:var(--on-success)}
+.st.and{background:var(--yellow);color:var(--on-yellow)}
+.st.nov{border:1.5px solid var(--line-strong)}
+.tabs{display:flex;gap:var(--s5);border-bottom:var(--stroke) solid var(--line-strong)}
+.tabs span{font:500 14px var(--font-ui);padding-bottom:10px;margin-bottom:-2px;border-bottom:3px solid transparent;color:var(--text-2)}
+.tabs span.on{border-bottom-color:var(--accent);color:var(--text);font-weight:600}
+.input{height:44px;width:280px;border:var(--stroke) solid var(--line-strong);display:flex;align-items:center;gap:var(--s2);padding:0 var(--s3);color:var(--text-3);font:400 14px var(--font-ui)}
+.prog{display:flex;gap:3px;height:10px;width:320px}
+.prog i{flex:1;background:var(--surface-2)}
+.prog i.d{background:var(--success)}.prog i.w{background:var(--yellow)}
+.tl{display:flex;gap:3px;height:26px;width:100%}
+.tl i{background:var(--surface-2)}
+.tl i.sel{background:var(--text)}
+.tl i.now{background:var(--text);box-shadow:inset 0 -4px 0 var(--accent)}
+.play{width:56px;height:56px;border-radius:50%;background:var(--accent);display:grid;place-items:center;border:0}
+.inverse{background:var(--inverse-bg);color:var(--inverse-text);padding:var(--s5)}
+.inverse .k{font:600 11px var(--font-mono);letter-spacing:.14em;color:var(--inverse-kicker)}
+.inverse h3{font-size:24px;margin:6px 0 4px}
+.inverse p{font:400 14px var(--font-ui);opacity:.75}
+.row-demo{display:grid;grid-template-columns:40px 1fr 200px auto;gap:var(--s4);align-items:center;padding:var(--s3) 0;border-bottom:1px solid var(--line)}
+.row-demo b{font:600 16px var(--font-display);display:block}
+.row-demo small{font:400 12.5px var(--font-ui);color:var(--text-3)}
+
+/* braço */
+.neck-legend{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--s4);margin-top:var(--s4)}
+.neck-legend div{font:400 13px/1.4 var(--font-ui);color:var(--text-2)}
+.neck-legend svg{display:block;margin-bottom:var(--s2)}
+.neck-legend b{display:block;color:var(--text);font:600 14px var(--font-display)}
+footer{margin-top:var(--s8);padding-top:var(--s4);border-top:1px solid var(--line);font:400 13px var(--font-ui);color:var(--text-3)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><b>TabReader</b><span>DESIGN SYSTEM · V0.1</span></div>
+    <div class="theme" role="group" aria-label="Tema">
+      <button type="button" data-t="light" aria-pressed="true">Claro · cartaz</button>
+      <button type="button" data-t="dark" aria-pressed="false">Escuro · palco</button>
+    </div>
+  </header>
+
+  <p class="kicker" style="margin-top:var(--s6)">FUNDAMENTOS</p>
+  <h1>Forma segue a função.<br>Tudo existe para você tocar.</h1>
+  <p class="lead">Linguagem inspirada na Bauhaus: geometria (círculo, linha, retângulo), três cores primárias usadas com disciplina, grade rígida e tipografia como estrutura. O braço da guitarra já é Bauhaus — o resto da interface segue o mesmo desenho.</p>
+
+  <!-- 1 princípios -->
+  <section>
+    <div class="sec-h"><h2>Princípios</h2><span class="num">01</span></div>
+    <div class="grid g4">
+      <div class="pr"><b>1</b><h3>O braço é o protagonista</h3><p>Na sala de prática, nada compete com o braço. Controles ficam no rodapé; ajustes, recolhidos.</p></div>
+      <div class="pr"><b>2</b><h3>Vermelho é ação</h3><p>Só para o que você deve apertar e para o que está tocando agora. Se tudo é vermelho, nada é.</p></div>
+      <div class="pr"><b>3</b><h3>Espaço, não caixas</h3><p>Separar por espaço e linhas finas. Blocos preenchidos só para o que é mais importante na tela.</p></div>
+      <div class="pr"><b>4</b><h3>Legível de longe</h3><p>Contraste AA no mínimo; no Palco, números e alvos grandes para ler na estante.</p></div>
+    </div>
+  </section>
+
+  <!-- 2 cores -->
+  <section>
+    <div class="sec-h"><h2>Cores</h2><span class="num">02</span></div>
+    <p class="note">Tokens semânticos: o código usa <code>--accent</code>, nunca "#D52B1E". Cada token tem valor no tema claro e no escuro. O selo mostra o contraste do texto sobre o fundo da página (AA = 4,5:1 para texto normal; 3:1 para texto grande e formas).</p>
+    <span class="lbl">Base</span>
+    <div class="grid g5" id="sw-base"></div>
+    <span class="lbl" style="margin-top:var(--s5)">Primárias e estados</span>
+    <div class="grid g5" id="sw-prim"></div>
+  </section>
+
+  <!-- 3 tipografia -->
+  <section>
+    <div class="sec-h"><h2>Tipografia</h2><span class="num">03</span></div>
+    <div class="grid g3" style="margin-bottom:var(--s5)">
+      <div class="fam"><span class="lbl">Display · títulos</span><div class="big" style="font-family:var(--font-display);font-weight:600">Jost</div><p class="note" style="margin:0">Geométrica, herdeira da Futura. Títulos, números grandes (BPM, contagem) e graus nas notas.</p></div>
+      <div class="fam"><span class="lbl">Interface · texto</span><div class="big" style="font-family:var(--font-ui);font-weight:500">Inter</div><p class="note" style="margin:0">Neutra e muito legível em tamanho pequeno. Botões, listas, explicações.</p></div>
+      <div class="fam"><span class="lbl">Técnica · tab</span><div class="big" style="font-family:var(--font-mono);font-weight:600">Mono</div><p class="note" style="margin:0">JetBrains Mono. A tab em ASCII, rótulos em caixa alta e dados ("76 BPM").</p></div>
+    </div>
+    <div class="type-row"><span class="spec">display-xl · Jost 600<br>56 / 1.0</span><span style="font:600 56px/1 var(--font-display)">Cole uma tablatura.</span></div>
+    <div class="type-row"><span class="spec">display-l · Jost 600<br>40 / 1.05</span><span style="font:600 40px/1.05 var(--font-display)">Minhas tabs</span></div>
+    <div class="type-row"><span class="spec">title · Jost 600<br>28 / 1.2</span><span style="font:600 28px var(--font-display)">Solo do refrão</span></div>
+    <div class="type-row"><span class="spec">heading · Jost 600<br>20 / 1.3</span><span style="font:600 20px var(--font-display)">Pratique por frases</span></div>
+    <div class="type-row"><span class="spec">body · Inter 400<br>16 / 1.6</span><span style="font:400 16px/1.6 var(--font-ui)">Cada nota acende no braço, com o grau da escala e a técnica.</span></div>
+    <div class="type-row"><span class="spec">small · Inter 400<br>14 / 1.5</span><span style="font:400 14px/1.5 var(--font-ui);color:var(--text-2)">119 notas · 20 frases · Lá menor</span></div>
+    <div class="type-row"><span class="spec">label · Mono 600<br>11 / +14% caixa alta</span><span class="kicker" style="color:var(--text-3)">Continuar de onde parou</span></div>
+    <div class="type-row"><span class="spec">tab · Mono 400<br>13 / 1.35</span><span style="font:400 13px/1.35 var(--font-mono);white-space:pre;color:var(--text-2)">e|-----5-8---|----8-5-----|
+B|---5-----8--|-8-------8-5|</span></div>
+  </section>
+
+  <!-- 4 espaço e grade -->
+  <section>
+    <div class="sec-h"><h2>Espaço, grade e cantos</h2><span class="num">04</span></div>
+    <p class="note">Escala de 4 em 4 até 16, depois saltos maiores. Grade de 12 colunas no computador (largura máxima 1200 px, margens de 48 px) e 1 coluna no celular (margens de 16 px). <b>Cantos sempre retos</b> — a única curva da interface é o círculo, que significa nota ou ação de tocar.</p>
+    <div class="space" id="space"></div>
+  </section>
+
+  <!-- 5 formas -->
+  <section>
+    <div class="sec-h"><h2>Formas</h2><span class="num">05</span></div>
+    <p class="note">As formas Bauhaus têm significado fixo e servem de ícone e de "capa" das tabs.</p>
+    <div class="grid g4">
+      <div class="shape"><svg width="56" height="56" viewBox="0 0 56 56"><circle cx="28" cy="28" r="27" fill="var(--accent)"/></svg><h3>Círculo</h3><p>Nota, tocar, escalas. A única forma redonda da interface.</p></div>
+      <div class="shape"><svg width="56" height="56" viewBox="0 0 56 56"><rect x="1" y="1" width="54" height="54" fill="var(--blue)"/></svg><h3>Quadrado</h3><p>Técnica: ligados, saltos de corda, precisão.</p></div>
+      <div class="shape"><svg width="56" height="56" viewBox="0 0 56 56"><path d="M28 2 L54 54 L2 54 Z" fill="var(--text)"/></svg><h3>Triângulo</h3><p>Velocidade e treino progressivo.</p></div>
+      <div class="shape"><svg width="56" height="56" viewBox="0 0 56 56"><path d="M1 55 A54 54 0 0 1 55 1 L55 55 Z" fill="var(--yellow)"/></svg><h3>Quarto de círculo</h3><p>Em andamento: algo começado, ainda não completo.</p></div>
+    </div>
+  </section>
+
+  <!-- 6 componentes -->
+  <section>
+    <div class="sec-h"><h2>Componentes</h2><span class="num">06</span></div>
+    <div class="grid g2">
+      <div><span class="lbl">Botões</span>
+        <div class="demo"><button class="btn primary">▶ Tocar</button><button class="btn solid">+ Nova tab</button><button class="btn">Praticar escalas</button><button class="btn ghost">Cancelar</button><button class="btn" disabled>Desativado</button></div>
+        <p class="note" style="margin-top:var(--s2)">Primário vermelho: no máximo um por tela. Altura mínima 44 px.</p>
+      </div>
+      <div><span class="lbl">Escolha única (segmentado)</span>
+        <div class="demo"><div class="seg"><button aria-pressed="false">Ouvir</button><button aria-pressed="true">Praticar</button><button aria-pressed="false">Palco</button></div><div class="seg"><button aria-pressed="false">Colcheias</button><button aria-pressed="true">Tercinas</button><button aria-pressed="false">Semicolcheias</button></div></div>
+        <p class="note" style="margin-top:var(--s2)">Substitui os selects nativos quando há até ~6 opções.</p>
+      </div>
+      <div><span class="lbl">Liga / desliga</span>
+        <div class="demo"><span class="chipt on">Loop</span><span class="chipt on">Contagem</span><span class="chipt">Metrônomo</span></div>
+      </div>
+      <div><span class="lbl">Etiquetas e estados</span>
+        <div class="demo"><span class="tag">TAB</span><span class="tag">EXERCÍCIO</span><span class="st dom">DOMINADA</span><span class="st and">EM ANDAMENTO</span><span class="st nov">NOVA</span></div>
+      </div>
+      <div><span class="lbl">Navegação e busca</span>
+        <div class="demo" style="flex-direction:column;align-items:stretch"><div class="tabs"><span class="on">Todas</span><span>Em andamento</span><span>Dominadas</span></div><div class="input">⌕ Buscar tab</div></div>
+      </div>
+      <div><span class="lbl">Progresso e linha do tempo das frases</span>
+        <div class="demo" style="flex-direction:column;align-items:stretch">
+          <div class="prog"><i class="d"></i><i class="d"></i><i class="w"></i><i class="w"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="tl"><i style="flex:3"></i><i style="flex:2"></i><i class="sel" style="flex:4"></i><i class="now" style="flex:2"></i><i class="sel" style="flex:3"></i><i style="flex:5"></i><i style="flex:2"></i><i style="flex:3"></i></div>
+        </div>
+      </div>
+      <div><span class="lbl">Bloco de destaque (invertido)</span>
+        <div class="inverse"><p class="k">CONTINUAR DE ONDE PAROU</p><h3>Solo do refrão</h3><p>Frases 4–7 · 76 de 90 BPM</p></div>
+      </div>
+      <div><span class="lbl">Transporte</span>
+        <div class="demo"><button class="btn">‹</button><button class="play" aria-label="Tocar"><svg width="18" height="20" viewBox="0 0 18 20"><path d="M2 1 L17 10 L2 19 Z" fill="#fff"/></svg></button><button class="btn">›</button><span style="font:600 22px var(--font-display);margin-left:var(--s3)">85%</span><span style="font:400 13px var(--font-ui);color:var(--text-2)">76 de 90 BPM</span></div>
+      </div>
+    </div>
+    <span class="lbl" style="margin-top:var(--s5)">Linha de lista</span>
+    <div class="row-demo"><svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="16" fill="var(--accent)"/></svg><span><b>Solo do refrão</b><small>119 notas · 20 frases · Lá menor</small></span><div class="prog" style="width:200px"><i class="d"></i><i class="d"></i><i class="w"></i><i></i><i></i><i></i><i></i></div><span class="st and">EM ANDAMENTO</span></div>
+  </section>
+
+  <!-- 7 braço -->
+  <section>
+    <div class="sec-h"><h2>Braço</h2><span class="num">07</span></div>
+    <p class="note">Minimalista: linhas sobre papel no tema claro, linhas claras sobre preto no tema escuro. Casas como barras grossas, cordas finas que engrossam no grave. Dentro da nota, o grau (ou a casa, ou o nome).</p>
+    <div id="neck"></div>
+    <div class="neck-legend" id="legend"></div>
+  </section>
+
+  <footer>TabReader · design system v0.1 · protótipo local, não publicado.</footer>
+</div>
+
+<script>
+const root=document.documentElement;
+const qs=new URLSearchParams(location.search);
+function setTheme(t){
+  root.dataset.theme=t;
+  document.querySelectorAll('.theme button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===t)));
+  paint();
+}
+document.querySelectorAll('.theme button').forEach(b=>b.onclick=()=>setTheme(b.dataset.t));
+
+/* contraste WCAG */
+const css=n=>getComputedStyle(root).getPropertyValue(n).trim();
+function lum(hex){const v=hex.replace('#','');const c=[0,2,4].map(i=>parseInt(v.substr(i,2),16)/255).map(x=>x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4));return .2126*c[0]+.7152*c[1]+.0722*c[2];}
+function ratio(a,b){const A=lum(a),B=lum(b);return (Math.max(A,B)+.05)/(Math.min(A,B)+.05);}
+function badge(r){const c=r>=4.5?'ok':r>=3?'big':'no';return `<span class="ratio ${c}">${r.toFixed(1)}:1</span>`;}
+const BASE=[['--bg','Fundo','página'],['--surface','Superfície','painéis'],['--surface-2','Superfície 2','trilhas, vazios'],['--text','Texto','principal'],['--text-2','Texto 2','apoio'],
+  ['--text-3','Texto 3','rótulos'],['--line','Linha','divisórias'],['--line-strong','Linha forte','contornos'],['--inverse-bg','Invertido','destaques'],['--neck-bg','Braço','fundo do braço']];
+const PRIM=[['--accent','Vermelho','ação, tocando','--on-accent'],['--blue','Azul','técnica','--on-blue'],['--yellow','Amarelo','em andamento','--on-yellow'],['--success','Verde','dominada','--on-success'],['--accent-text','Vermelho texto','links, kicker',null]];
+function swatches(id,list,prim){
+  const bg=css('--bg');
+  document.getElementById(id).innerHTML=list.map(([v,name,use,on])=>{
+    const val=css(v);let txt,r;
+    if(prim&&on){txt=css(on);r=ratio(val,txt);}
+    else{txt=lum(val)>.4?'#111111':'#F3EBDD';r=['--text','--text-2','--text-3','--accent-text'].includes(v)?ratio(val,bg):null;}
+    const vsBg=prim?ratio(val,bg):null;
+    return `<div class="sw"><div class="chip" style="background:${val};color:${txt}">Aa</div><div class="meta"><b>${name}</b><code>${v} · ${val}</code><br>${use}${r?badge(r):''}${vsBg!=null&&on?' <span style="color:var(--text-3)">forma s/ fundo</span>'+badge(vsBg):''}</div></div>`;
+  }).join('');
+}
+function space(){
+  const s=[['s1',4],['s2',8],['s3',12],['s4',16],['s5',24],['s6',32],['s7',48],['s8',64]];
+  document.getElementById('space').innerHTML=s.map(([n,v])=>`<div><i style="width:${v}px;height:${v}px"></i>${n}<br>${v}</div>`).join('');
+}
+
+/* braço minimalista com tokens */
+const STR=['e','B','G','D','A','E'];
+const POS=[['e',5,'1'],['e',8,'b3'],['B',5,'5'],['B',8,'b7'],['G',5,'b3'],['G',7,'4'],['D',5,'b7'],['D',7,'1'],['A',5,'4'],['A',7,'5'],['E',5,'1'],['E',8,'b3']];
+function neck(){
+  const W=1100,H=260,L=44,R=W-16,T=30,B=H-44,f0=4,f1=12,n=f1-f0+1,fw=(R-L)/n,sp=(B-T)/5,r=16;
+  const X=f=>L+(f-f0+.5)*fw,Y=s=>T+STR.indexOf(s)*sp;
+  const v=k=>`var(${k})`;
+  let s=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Braço: Lá pentatônica menor, posição 1">`;
+  s+=`<rect x="${L-8}" y="${T-22}" width="${R-L+16}" height="${B-T+44}" fill="${v('--neck-bg')}"/>`;
+  STR.forEach((st,i)=>{s+=`<line x1="${L}" y1="${Y(st)}" x2="${R}" y2="${Y(st)}" stroke="${v('--neck-ink')}" stroke-width="${(1+i*.35).toFixed(2)}"/><text x="18" y="${Y(st)}" fill="${v('--neck-label')}" font-family="Jost" font-size="16" font-weight="500" text-anchor="middle" dominant-baseline="central">${st}</text>`;});
+  for(let k=0;k<=n;k++)s+=`<line x1="${L+k*fw}" y1="${T-22}" x2="${L+k*fw}" y2="${B+22}" stroke="${v('--neck-ink')}" stroke-width="3"/>`;
+  const cur=['G',7],nxt=['B',5],trail=['G',5];
+  const eq=(a,b)=>a&&b&&a[0]===b[0]&&a[1]===b[1];
+  s+='<g font-family="Jost" font-weight="600" text-anchor="middle" dominant-baseline="central">';
+  POS.forEach(([st,f,d])=>{
+    const p=[st,f];if(eq(p,cur))return;
+    const x=X(f),y=Y(st),ton=d==='1',tr=eq(p,trail);
+    const fill=tr?v('--note-trail'):ton?v('--accent'):v('--note-bg'),stroke=tr?v('--note-trail'):ton?v('--accent'):v('--note-ink'),ink=ton?'#fff':v('--note-ink');
+    s+=`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="2"/><text x="${x}" y="${y}" fill="${tr?v('--neck-label'):ink}" font-size="15">${d}</text>`;
+    if(eq(p,nxt))s+=`<circle cx="${x}" cy="${y}" r="${r+7}" fill="none" stroke="${v('--note-ink')}" stroke-width="2.5" stroke-dasharray="6 5"/>`;
+  });
+  const x=X(7),y=Y('G');
+  s+=`<line x1="${X(5)}" y1="${y}" x2="${x}" y2="${y}" stroke="${v('--note-ink')}" stroke-width="2" stroke-dasharray="2 5" stroke-linecap="round"/>`;
+  s+=`<circle cx="${x}" cy="${y}" r="${r+12}" fill="none" stroke="${v('--accent')}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="${r+6}" fill="${v('--cur-bg')}"/><text x="${x}" y="${y}" fill="${v('--cur-ink')}" font-size="21" font-weight="700">4</text></g>`;
+  s+='<g font-family="Jost" font-size="15" text-anchor="middle">';
+  for(let f=f0;f<=f1;f++){const m=[3,5,7,9,12].includes(f);s+=`<text x="${X(f)}" y="${H-8}" fill="${m?v('--text'):v('--neck-label')}" font-weight="${m?600:400}">${f}</text>`;}
+  document.getElementById('neck').innerHTML=s+'</g></svg>';
+  const c=(fill,stroke,ink,txt,extra='')=>`<svg width="64" height="64" viewBox="0 0 64 64">${extra}<circle cx="32" cy="32" r="16" fill="${fill}" stroke="${stroke}" stroke-width="2"/><text x="32" y="32" fill="${ink}" font-family="Jost" font-weight="600" font-size="15" text-anchor="middle" dominant-baseline="central">${txt}</text></svg>`;
+  document.getElementById('legend').innerHTML=[
+    [c(v('--note-bg'),v('--note-ink'),v('--note-ink'),'b3'),'Nota da posição','contorno, grau dentro'],
+    [c(v('--accent'),v('--accent'),'#fff','1'),'Tônica','preenchida de vermelho'],
+    [`<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="none" stroke="${v('--accent')}" stroke-width="3"/><circle cx="32" cy="32" r="22" fill="${v('--cur-bg')}"/><text x="32" y="32" fill="${v('--cur-ink')}" font-family="Jost" font-weight="700" font-size="20" text-anchor="middle" dominant-baseline="central">4</text></svg>`,'Nota atual','cheia, maior, anel vermelho'],
+    [c(v('--note-bg'),v('--note-ink'),v('--note-ink'),'5',`<circle cx="32" cy="32" r="23" fill="none" stroke="${v('--note-ink')}" stroke-width="2.5" stroke-dasharray="6 5"/>`),'Próxima','anel tracejado'],
+    [c(v('--note-trail'),v('--note-trail'),v('--neck-label'),'b3'),'Anterior','esmaecida, ligada por pontilhado']
+  ].map(([svg,t,d])=>`<div>${svg}<b>${t}</b>${d}</div>`).join('');
+}
+function paint(){swatches('sw-base',BASE,false);swatches('sw-prim',PRIM,true);space();neck();}
+setTheme(qs.get('theme')==='dark'?'dark':(qs.get('theme')==='light'?'light':(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')));
+</script>
+</body>
+</html>
