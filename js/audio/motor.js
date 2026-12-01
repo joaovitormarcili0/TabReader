@@ -260,8 +260,8 @@ function buildChain(){
   out.connect(master);
   chain={input:inp0,out,timbre:chainKey(),temp};
 }
-function ensureAudio(){
-  if(!S.sound&&!S.metro&&!S.countIn)return;
+function ensureAudio(force){                     // force: o afinador toca mesmo com o som desligado
+  if(!force&&!S.sound&&!S.metro&&!S.countIn)return;
   try{
     if(!ac){
       if(cfg.makeContext)ac=cfg.makeContext();    // testes: contexto offline
@@ -380,6 +380,24 @@ function pluckStep(i){
   // dedos que saem das outras cordas abafam o que estava soando
   voices.forEach((v,s)=>{if(v&&!used.has(s))damp(v,t,0.1);});
 }
+/* Afinador: nota de referência que soa sem parar até toneStop() (ondas simples, timbre suave). */
+let held=null;
+function toneStart(midi){
+  ensureAudio(true);if(!ac||!master)return;
+  toneStop();
+  const t=ac.currentTime,f=hz(midi),lp=biq('lowpass',Math.min(4000,f*6),0.7),v=ac.createGain();
+  const o=ac.createOscillator(),o2=ac.createOscillator();
+  o.type='sawtooth';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f*1.001;
+  v.gain.setValueAtTime(0.0001,t);v.gain.exponentialRampToValueAtTime(0.22,t+0.03);v.gain.setTargetAtTime(0.14,t+0.03,0.4);
+  o.connect(lp);o2.connect(lp);lp.connect(v);v.connect(master);o.start(t);o2.start(t);
+  held={o,o2,v};
+}
+function toneStop(){
+  if(!held||!ac)return;
+  const t=ac.currentTime,h=held;held=null;
+  h.v.gain.cancelScheduledValues(t);h.v.gain.setTargetAtTime(0.0001,t,0.04);
+  try{h.o.stop(t+0.3);h.o2.stop(t+0.3);}catch(e){}
+}
 function metroClick(t,accent){                   // clique curto; o 1º tempo do compasso é mais agudo
   if(!ac||!metroOut)return;
   const o=ac.createOscillator(),g=ac.createGain();
@@ -390,4 +408,4 @@ function metroClick(t,accent){                   // clique curto; o 1º tempo do
   o.connect(g);g.connect(metroOut);o.start(t);o.stop(t+0.06);
 }
 
-export {ensureAudio,pluckStep,stopAll,metroClick,namLoad,stringBuffer,TIMBRES,drumBuf};
+export {ensureAudio,pluckStep,stopAll,metroClick,namLoad,stringBuffer,TIMBRES,drumBuf,toneStart,toneStop};

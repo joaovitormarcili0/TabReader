@@ -34,9 +34,9 @@ function tokenize(t,s){
   }
   return out;
 }
-/* opts: {strings: linhas por trecho (6 guitarra, 4/5 baixo), tuning: MIDI das cordas (nota ganha .midi)} */
+/* opts: {strings: linhas por trecho (6 guitarra, 4/5 baixo), tuning: MIDI das cordas (nota ganha .midi), capo: casa do capotraste} */
 function parseTab(text,opts={}){
-  const N=opts.strings||6,tun=opts.tuning||null;
+  const N=opts.strings||6,tun=opts.tuning||null,capo=opts.capo||0;
   const lines=text.replace(/\r/g,'').split('\n');
   const groups=[];let cur=[];
   const flush=()=>{while(cur.length>=N)groups.push(cur.splice(0,N));cur=[];};
@@ -56,14 +56,15 @@ function parseTab(text,opts={}){
       if(k>=need)bars.push(offset+c);
     }
     rows.forEach((row,s)=>tokenize(row,s).forEach(n=>{
-      const key=offset+n.col;n.gcol=key;if(tun)n.midi=tun[s]+n.fret;
+      const key=offset+n.col;n.gcol=key;if(tun)n.midi=tun[s]+capo+n.fret;
       if(!map.has(key))map.set(key,[]);
       map.get(key).push(n);
     }));
     offset+=w+1;
   });
   const steps=[...map.keys()].sort((a,b)=>a-b).map(k=>({gcol:k,notes:map.get(k).sort((a,b)=>a.string-b.string)}));
-  return {steps,staves:groups.length,bars,staveStarts,blocks};
+  const LAB=/^\s*([A-Ga-g][#b]?)\s*[|:]/,labels=groups.length&&groups[0].every(l=>LAB.test(l))?groups[0].map(l=>l.match(LAB)[1]):null;
+  return {steps,staves:groups.length,bars,staveStarts,blocks,labels};
 }
 /* Frases automáticas para estudo: corta nas linhas da tab e nas pausas longas;
    frase longa demais é dividida (de preferência numa barra de compasso, perto do meio);
@@ -202,14 +203,16 @@ function detectInstrument(text){
   if(runs.some(r=>r===4))return {inst:'baixo',strings:4};
   return {inst:'guitarra',strings:6};
 }
-/* Lê a tab do jeito do instrumento (inst = escolhido pela pessoa, ou null para detectar). */
-function parseFor(text,inst){
+/* Lê a tab do jeito do instrumento (inst = escolhido pela pessoa, ou null para detectar).
+   opts: {tuning (MIDI, de cima para baixo; sem = padrão), capo} — js/core/afinacao.js descobre os dois. */
+function parseFor(text,inst,opts={}){
   const det=detectInstrument(text),I=inst||det.inst;
   if(I==='bateria'){const p=parseDrumTab(text);return {...p,inst:'bateria',strings:0,phrases:drumPhrases(p.steps,p.bars,p.staveStarts)};}
   const n=I==='baixo'?(det.inst==='baixo'?det.strings:4):6;
-  const tuning=I==='baixo'?BASS_TUNING[n]:TUNING,snames=I==='baixo'?BASS_SNAME[n]:SNAME;
-  const p=parseTab(text,{strings:n,tuning});
-  return {...p,inst:I,strings:n,tuning,snames,phrases:findPhrases(p.steps,p.bars,p.staveStarts)};
+  const std=I==='baixo'?BASS_TUNING[n]:TUNING,snames=I==='baixo'?BASS_SNAME[n]:SNAME;
+  const tuning=opts.tuning&&opts.tuning.length===n?opts.tuning:std,capo=opts.capo||0;
+  const p=parseTab(text,{strings:n,tuning,capo});
+  return {...p,inst:I,strings:n,tuning,capo,snames,phrases:findPhrases(p.steps,p.bars,p.staveStarts)};
 }
 export {isTabLine,tokenize,parseTab,findPhrases,measureOf,PHRASE_MIN,PHRASE_MAX,
   DRUM_ALIAS,DRUM_PIECES,isDrumLine,parseDrumTab,drumPhrases,limbsOf,detectInstrument,parseFor};

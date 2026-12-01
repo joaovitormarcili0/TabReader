@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Afinações · protótipo</title>
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/base.css"><link rel="stylesheet" href="../css/componentes.css">
+<style>
+body{background:var(--bg);color:var(--text);margin:0}
+button{cursor:pointer}
+.pbar{font:600 10.5px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;background:var(--accent);color:var(--on-accent);padding:6px 28px}
+.hd{display:flex;align-items:center;gap:20px;padding:6px 28px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.hd .logo{font:700 20px var(--font-display);color:var(--text);text-decoration:none;margin-right:10px}
+.hd nav a{color:var(--text);text-decoration:none;font-size:14px;padding:14px 4px;display:inline-block;margin-right:14px}
+.hd nav a[aria-current]{box-shadow:inset 0 -3px 0 var(--accent)}
+.hd .sp{flex:1}
+main{max-width:880px;margin:0 auto;padding:26px 28px 140px}
+.muted{color:var(--text-2)} .small{font-size:12.5px}
+.note{margin-top:16px;font-size:13px;color:var(--text-2);border-left:3px solid var(--line-strong);padding-left:12px}
+/* nova */
+.nova{display:grid;grid-template-columns:1fr 300px;gap:22px}
+.nova textarea{width:100%;height:300px;border:2px solid var(--line-strong);background:var(--surface);color:var(--text);font:400 13px/1.45 var(--font-mono);padding:12px;resize:vertical;border-radius:0;box-sizing:border-box}
+.prev{border:2px solid var(--line-strong);padding:16px;display:flex;flex-direction:column;gap:12px}
+.prev ul{list-style:none;margin:0;padding:0;font-size:14px;display:flex;flex-direction:column;gap:6px}
+.ex-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.tun-box{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.tun-name{font:600 17px var(--font-display)}
+.src{font-size:12px;color:var(--text-3)}
+select.sel{min-height:40px;border:2px solid var(--line-strong);background:var(--bg);color:var(--text);font:500 14px var(--font-ui);padding:0 8px;border-radius:0;width:100%}
+.strs{display:flex;gap:4px}
+.str{flex:1;display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);padding:4px 0}
+.str b{font:600 15px var(--font-display);padding:2px 0}
+.str.chg{border-color:var(--line-strong);box-shadow:inset 0 -3px 0 var(--text)}
+.str button{width:100%;min-height:28px;border:0;background:none;color:var(--text-2);font:600 14px var(--font-mono)}
+.str button:hover{color:var(--text);background:var(--surface)}
+.str small{font:500 9.5px var(--font-mono);color:var(--text-3)}
+.capo{display:flex;align-items:center;gap:8px;font-size:14px}
+/* lista */
+.row{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);cursor:pointer;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;color:var(--text);font:inherit}
+.row b{font:600 16px var(--font-display)} .row small{display:block;color:var(--text-3);font-size:12.5px;margin-top:2px}
+/* sala */
+.sala-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.crumb{font-size:13px;color:var(--text-2);text-decoration:none}
+.ttl{display:flex;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}
+.band{display:flex;align-items:center;gap:14px;justify-content:space-between;margin-top:16px;padding:10px 14px;background:var(--surface);border-left:4px solid var(--text);flex-wrap:wrap}
+.band b{font:600 15px var(--font-display)} .band span{font-size:13.5px;color:var(--text-2)}
+.now{display:grid;grid-template-columns:46px minmax(0,1fr);grid-template-rows:34px 22px;column-gap:14px;align-items:center;padding:16px 0 4px}
+.now>*:not(.deg){grid-column:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.now .deg{grid-row:1 / 3;width:46px;height:46px;border-radius:50%;background:var(--accent);color:var(--on-accent);display:grid;place-items:center;font:600 18px var(--font-display)}
+.now .deg.off{background:none;border:2px solid var(--line-strong);color:var(--text)}
+.now .deg+span{grid-row:1 / 3}
+.now b{font:600 28px var(--font-display)} .now span{font-size:14px;color:var(--text-2)}
+.vis svg{width:100%;height:auto;display:block}
+pre.tab{margin:12px 0 0;border:1px solid var(--line);background:var(--surface);padding:10px 14px;font:400 12.5px/1.4 var(--font-mono);color:var(--text-2);overflow-x:auto}
+pre.tab mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:var(--text);box-shadow:inset 2px 0 0 var(--accent)}
+.tp{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:14px;padding:12px 28px;background:var(--surface);border-top:1px solid var(--line);flex-wrap:wrap}
+.play{width:52px;height:52px;border-radius:50%;background:var(--accent);display:grid;place-items:center;border:0}
+.tempo{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2)}
+.tempo b{font:600 20px var(--font-display);color:var(--text);min-width:36px;text-align:center}
+.tp .sp{flex:1}
+/* afinador */
+dialog.sheet{border:2px solid var(--line-strong);background:var(--bg);color:var(--text);padding:0;max-width:440px;width:calc(100% - 32px)}
+dialog.sheet::backdrop{background:var(--overlay)}
+.sh-h{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.sh-b{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.tn{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.tn .pb{width:44px;height:44px;border-radius:50%;border:2px solid var(--line-strong);background:none;color:var(--text);display:grid;place-items:center}
+.tn .pb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.tn b{font:600 20px var(--font-display)} .tn small{color:var(--text-3);font-size:12px}
+.tn em{font:600 11px var(--font-mono);font-style:normal;color:var(--text-2)}
+@media (max-width:700px){.nova{grid-template-columns:1fr}main{padding:20px 16px 190px}.tp{padding:10px 16px}}
+</style>
+</head>
+<body>
+<div class="pbar">Protótipo navegável · afinações · nada é salvo</div>
+<header class="hd">
+  <a class="logo" href="#/tabs">TabReader</a>
+  <nav><a href="#/tabs" data-r="tabs">Minhas tabs</a><a href="#/nova" data-r="nova">Nova tab</a></nav>
+  <span class="sp"></span>
+  <button class="icon-btn" id="tema" aria-label="Trocar tema">◐</button>
+</header>
+<main id="view"></main>
+<dialog class="sheet" id="dlg"></dialog>
+
+<script>
+/* ---------------- afinações (MIDI, da corda mais grave para a mais aguda) ---------------- */
+const NN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const NN_PT=['Dó','Dó#','Ré','Ré#','Mi','Fá','Fá#','Sol','Sol#','Lá','Lá#','Si'];
+const PRESETS={
+  guitarra:[
+    ['padrao','Padrão',[40,45,50,55,59,64]],
+    ['meio','Meio tom abaixo',[39,44,49,54,58,63]],
+    ['umtom','Um tom abaixo',[38,43,48,53,57,62]],
+    ['dropd','Drop D',[38,45,50,55,59,64]],
+    ['dropcs','Drop C#',[37,44,49,54,58,63]],
+    ['dropc','Drop C',[36,43,48,53,57,62]],
+    ['dadgad','DADGAD',[38,45,50,55,57,62]],
+    ['openg','Open G',[38,43,50,55,59,62]],
+    ['opend','Open D',[38,45,50,54,57,62]]],
+  baixo:[
+    ['padrao','Padrão',[28,33,38,43]],
+    ['meio','Meio tom abaixo',[27,32,37,42]],
+    ['dropd','Drop D',[26,33,38,43]],
+    ['cinco','5 cordas',[23,28,33,38,43]]]
+};
+const STD={guitarra:PRESETS.guitarra[0][2],baixo:PRESETS.baixo[0][2]};
+const nm=m=>NN[((m%12)+12)%12];
+const nmo=m=>nm(m)+(Math.floor(m/12)-1);
+const PC={c:0,d:2,e:4,f:5,g:7,a:9,b:11};
+function pcOf(s){const m=String(s).trim().match(/^([A-Ga-g])([#b♭]?)$/);if(!m)return null;let p=PC[m[1].toLowerCase()];if(m[2]==='#')p++;if(m[2]==='b'||m[2]==='♭')p--;return (p+12)%12;}
+function presetOf(inst,tun){const n=tun.length;return PRESETS[inst].find(p=>p[2].length===n&&p[2].every((v,i)=>v===tun[i]))||null;}
+function nameOf(inst,tun){const p=presetOf(inst,tun);return p?p[1]:'Personalizada ('+tun.map(nm).join(' ')+')';}
+/* cada pc no oitavo mais perto da corda padrão */
+function fromPcs(inst,pcs){
+  const std=pcs.length===5&&inst==='baixo'?PRESETS.baixo[3][2]:STD[inst].length===pcs.length?STD[inst]:null;
+  if(!std)return null;
+  const tun=pcs.map((pc,i)=>{let best=null;for(let m=std[i]-6;m<=std[i]+6;m++)if(((m%12)+12)%12===pc&&(best==null||Math.abs(m-std[i])<Math.abs(best-std[i])))best=m;return best;});
+  const p=PRESETS[inst].find(p=>p[2].length===pcs.length&&p[2].every((v,i)=>((v%12)+12)%12===pcs[i]));   // preferir a afinação pronta com essas notas
+  return p?p[2].slice():tun;
+}
+/* Descobre afinação e capo: texto da tab > palavras-chave > nomes das linhas */
+function detectTuning(text,inst,labels){
+  const r={tun:null,src:'',capo:0,capoSrc:''};
+  const cap=text.match(/\b(?:capo|capotraste)\s*(?:na\s*casa\s*|no\s*|:\s*)?(\d{1,2})/i);
+  if(cap){r.capo=+cap[1];r.capoSrc='"'+cap[0].trim()+'"';}
+  const list=text.match(/(?:tuning|afina[çc][ãa]o)\s*[:\-]\s*((?:[A-Ga-g][#b♭]?\s*){4,7})(?:\s|$)/i);
+  if(list){const pcs=list[1].trim().split(/\s+/).map(pcOf);
+    if(pcs.every(x=>x!=null)){const t=fromPcs(inst,pcs);if(t){r.tun=t;r.src='detectada pelo texto "'+list[0].trim()+'"';return r;}}}
+  const K=[[/drop\s*c#|drop\s*d[b♭]/i,'dropcs'],[/drop\s*c\b/i,'dropc'],[/drop\s*d\b/i,'dropd'],[/dadgad/i,'dadgad'],[/open\s*g\b/i,'openg'],[/open\s*d\b/i,'opend'],
+    [/half\s*step\s*down|meio\s*tom\s*abaixo|\be[b♭]\s*(?:standard|tuning)|afina[çc][ãa]o\s*em\s*mi\s*bemol/i,'meio'],
+    [/(?:whole|full)\s*step\s*down|um\s*tom\s*abaixo|\bd\s*standard/i,'umtom']];
+  for(const [re,id] of K){const m=text.match(re);const p=PRESETS[inst].find(x=>x[0]===id);if(m&&p){r.tun=p[2].slice();r.src='detectada pelo texto "'+m[0].trim()+'"';return r;}}
+  if(labels&&labels.every(l=>pcOf(l)!=null)){
+    const pcs=labels.map(pcOf).reverse(),t=fromPcs(inst,pcs);
+    if(t&&!t.every((v,i)=>v%12===STD[inst][i]%12&&t.length===STD[inst].length)){r.tun=t;r.src='detectada pelos nomes das linhas ('+labels.slice().reverse().join(' ')+')';return r;}
+  }
+  r.tun=(inst==='baixo'&&labels&&labels.length===5?PRESETS.baixo[3][2]:STD[inst]).slice();r.src='a tab não indica outra';
+  return r;
+}
+/* Diferenças para a afinação padrão, em texto */
+function diffText(inst,tun,capo){
+  const std=inst==='baixo'&&tun.length===5?PRESETS.baixo[3][2]:STD[inst],n=tun.length,out=[];
+  const d=tun.map((v,i)=>v-std[i]),amt=x=>(Math.abs(x)===1?'meio tom':Math.abs(x)===2?'um tom':Math.abs(x)/2+' tons')+(x<0?' abaixo':' acima');
+  const cnt={};d.forEach(x=>cnt[x]=(cnt[x]||0)+1);
+  const mode=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+  if(mode!==0&&cnt[mode]>=n-1){                 // quase todas iguais: "todas meio tom abaixo" + a exceção
+    out.push('todas as cordas '+amt(mode));
+    d.forEach((x,i)=>{if(x!==mode)out.push(`${n-i}ª corda em ${nm(tun[i])}`);});
+  }else d.forEach((x,i)=>{if(x)out.push(`${n-i}ª corda ${nm(std[i])} → ${nm(tun[i])}`);});
+  if(capo)out.push('capotraste na casa '+capo);
+  return out;
+}
+
+/* ---------------- tabs de exemplo ---------------- */
+const T={
+dropd:`Riff do verso
+e|----------------|----------------|
+B|----------------|----------------|
+G|----------------|----------------|
+D|------------0---|------------0---|
+A|-------0-3------|-------0-5-3----|
+D|0-0-0-------0---|0-0-0-------0---|`,
+meio:`Solo do refrão
+Tuning: Eb Ab Db Gb Bb Eb
+e|-----5-8-5------|-8-10-8-5-------|
+B|---8-------8----|-----------8-5--|
+G|-7--------------|----------------|
+D|----------------|----------------|
+A|----------------|----------------|
+E|----------------|----------------|`,
+dropcs:`Peso do refrão
+d#|----------------|
+a#|----------------|
+f#|----------------|
+c#|-----------3-5--|
+g#|-----3-5--------|
+c#|0-0------0------|`,
+capo:`Dedilhado (capo 2)
+Capo 2
+e|-----0-------0--|
+B|---1---1---1---1|
+G|-0-------0------|
+D|----------------|
+A|-3--------------|
+E|--------3-------|`,
+dadgad:`Celta em DADGAD
+Afinação: DADGAD
+e|-----0-----0----|
+B|---0---0-----3--|
+G|-------------2--|
+D|-0--------------|
+A|----------------|
+D|0-------0-------|`,
+baixo:`Baixo em Drop D
+G|----------------|----------------|
+D|----------------|----------------|
+A|-------5-3------|-----------3-5--|
+D|0-0-0-------0-0-|0-0-0-0-0-------|`
+};
+const items=[];
+function add(id,title,text){const p=parse(text);const d=detectTuning(text,p.inst,p.labels);items.push({id,title,text,inst:p.inst,tun:d.tun,capo:d.capo,bpm:90});}
+
+/* ---------------- leitura (simplificada) ---------------- */
+const LINE=/^\s*([A-Ga-g][#b♭]?)?\s*\|([-\d|hpb\/\\~x\s]*)$/;
+function parse(text){
+  const lines=text.split('\n').map(l=>l.replace(/\s+$/,''));
+  const blocks=[];let cur=null;
+  for(const l of lines){const m=l.match(LINE);if(m&&(l.match(/-/g)||[]).length>=4){if(!cur){cur={lines:[]};blocks.push(cur);}cur.lines.push({label:m[1]||'',text:l,start:l.indexOf('|')+1});}else cur=null;}
+  if(!blocks.length)return {inst:'guitarra',blocks:[],notes:[],labels:null,total:0};
+  const n=blocks[0].lines.length,inst=n>=6?'guitarra':'baixo';
+  const notes=[];let g0=0;
+  for(const b of blocks){
+    const L=b.lines[0],cols=[];for(let i=L.start;i<L.text.length;i++)if(L.text[i]!=='|')cols.push(i);
+    b.cols=cols;b.g0=g0;
+    b.lines.forEach((l,i)=>cols.forEach((ci,k)=>{const ch=l.text[ci],pv=l.text[ci-1];
+      if(/\d/.test(ch)&&!/\d/.test(pv)){let s=ch;if(/\d/.test(l.text[ci+1]))s+=l.text[ci+1];notes.push({g:g0+k,s:b.lines.length-1-i,fret:+s});}}));
+    g0+=cols.length;
+  }
+  notes.sort((a,b)=>a.g-b.g||a.s-b.s);
+  const labels=blocks[0].lines.every(l=>l.label)?blocks[0].lines.map(l=>l.label):null;
+  return {inst,blocks,notes,labels,total:g0,n};
+}
+
+/* ---------------- som (rascunho) ---------------- */
+let ac;function A(){if(!ac)ac=new AudioContext();ac.resume();return ac;}
+function pluck(m,dur=0.9,g=0.22){
+  const a=A(),t=a.currentTime,f=440*2**((m-69)/12);
+  const o=a.createOscillator(),o2=a.createOscillator(),lp=a.createBiquadFilter(),v=a.createGain();
+  o.type='sawtooth';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f;lp.type='lowpass';
+  lp.frequency.setValueAtTime(Math.min(6000,f*12),t);lp.frequency.exponentialRampToValueAtTime(Math.max(200,f*2),t+dur);
+  v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(lp);o2.connect(lp);lp.connect(v).connect(a.destination);o.start(t);o2.start(t);o.stop(t+dur);o2.stop(t+dur);
+}
+
+/* nota contínua (afinador): soa até parar */
+let hold=null;
+function holdStart(m){
+  holdStop();
+  const a=A(),t=a.currentTime,f=440*2**((m-69)/12);
+  const o=a.createOscillator(),o2=a.createOscillator(),lp=a.createBiquadFilter(),v=a.createGain();
+  o.type='sawtooth';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f*1.001;
+  lp.type='lowpass';lp.frequency.value=Math.min(4000,f*6);
+  v.gain.setValueAtTime(0.0001,t);v.gain.exponentialRampToValueAtTime(0.2,t+0.03);v.gain.setTargetAtTime(0.12,t+0.03,0.4);
+  o.connect(lp);o2.connect(lp);lp.connect(v).connect(a.destination);o.start(t);o2.start(t);
+  hold={o,o2,v};
+}
+function holdStop(){
+  if(!hold)return;const a=A(),t=a.currentTime,h=hold;hold=null;
+  h.v.gain.cancelScheduledValues(t);h.v.gain.setTargetAtTime(0.0001,t,0.04);h.o.stop(t+0.3);h.o2.stop(t+0.3);
+}
+
+/* ---------------- telas ---------------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let stop=null;
+function route(){
+  stop?.();stop=null;
+  const h=location.hash.slice(2)||'nova',[r,arg]=h.split('/');
+  document.querySelectorAll('.hd nav a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.r===r));
+  ({tabs:lista,nova,tocar:sala}[r]||nova)($('#view'),arg);
+}
+addEventListener('hashchange',route);
+$('#tema').onclick=()=>{const d=document.documentElement;d.dataset.theme=d.dataset.theme==='dark'?'light':'dark';};
+
+function tunTag(it){const p=presetOf(it.inst,it.tun);return (p&&p[0]==='padrao'||p&&p[0]==='cinco'?'':' · '+(p?p[1]:'PERSONALIZADA').toUpperCase())+(it.capo?' · CAPO '+it.capo:'');}
+
+function lista(v){
+  v.innerHTML=`<p class="kicker">Biblioteca</p><h1 class="display-l" style="margin:6px 0 16px">Minhas tabs</h1>
+  ${items.map(it=>`<button class="row" data-id="${it.id}"><span><b>${esc(it.title)}</b><small>${it.inst==='baixo'?'Baixo':'Guitarra'} · ${esc(nameOf(it.inst,it.tun))}${it.capo?' · capo '+it.capo:''}</small></span><span class="tag">${it.inst==='baixo'?'BAIXO':'GUITARRA'}${esc(tunTag(it))}</span><span>›</span></button>`).join('')}
+  <p class="note">A afinação aparece na etiqueta só quando não é a padrão.</p>`;
+  v.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>location.hash='#/tocar/'+b.dataset.id);
+}
+
+/* editor de afinação (usado na nova tab e nos Ajustes) */
+function tunEditor(box,st,onChange){
+  function draw(){
+    const p=presetOf(st.inst,st.tun),std=st.tun.length===5&&st.inst==='baixo'?PRESETS.baixo[3][2]:STD[st.inst];
+    box.innerHTML=`<div><span class="label">Afinação</span><div class="tun-name">${esc(nameOf(st.inst,st.tun))}</div>${st.src?`<div class="src">${st.forced?'escolhida por você':esc(st.src)}</div>`:''}</div>
+    <select class="sel" aria-label="Afinação">${PRESETS[st.inst].filter(x=>x[2].length===st.tun.length).map(x=>`<option value="${x[0]}" ${p&&p[0]===x[0]?'selected':''}>${x[1]} · ${x[2].map(nm).join(' ')}</option>`).join('')}<option value="" ${p?'':'selected'}>Personalizada…</option></select>
+    <div class="strs" role="group" aria-label="Cordas, da mais grave para a mais aguda">${st.tun.map((m,i)=>`<div class="str${m!==std[i]?' chg':''}"><button data-i="${i}" data-d="1" aria-label="Subir corda ${st.tun.length-i}">+</button><b>${nm(m)}</b><small>${st.tun.length-i}ª</small><button data-i="${i}" data-d="-1" aria-label="Descer corda ${st.tun.length-i}">−</button></div>`).join('')}</div>
+    <div class="capo"><span class="label" style="margin-right:auto">Capotraste</span><button class="icon-btn" data-c="-1" aria-label="Capo uma casa abaixo">−</button><b style="min-width:52px;text-align:center">${st.capo?'casa '+st.capo:'sem'}</b><button class="icon-btn" data-c="1" aria-label="Capo uma casa acima">+</button></div>`;
+    box.querySelector('select').onchange=e=>{const x=PRESETS[st.inst].find(q=>q[0]===e.target.value);if(x){st.tun=x[2].slice();st.forced=true;draw();onChange();}};
+    box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;st.tun[i]+=+b.dataset.d;st.forced=true;pluck(st.tun[i],0.7);draw();onChange();});
+    box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{st.capo=Math.max(0,Math.min(9,st.capo+ +b.dataset.c));st.forced=true;draw();onChange();});
+  }
+  draw();
+}
+
+function nova(v){
+  v.innerHTML=`<p class="kicker">Nova tab</p><h1 class="display-l" style="margin:6px 0 18px">Cole sua tablatura</h1>
+  <div class="nova"><div><textarea id="txt" spellcheck="false" placeholder="Cole aqui a tab"></textarea>
+  <div class="ex-btns"><span class="small muted" style="align-self:center">Testar com:</span>
+  <button class="btn" data-x="dropd">Drop D (linhas)</button><button class="btn" data-x="meio">Meio tom (Tuning:)</button><button class="btn" data-x="dropcs">Drop C# (linhas)</button>
+  <button class="btn" data-x="capo">Capo 2</button><button class="btn" data-x="dadgad">DADGAD</button><button class="btn" data-x="baixo">Baixo Drop D</button></div></div>
+  <div class="prev" id="prev"></div></div>
+  <p class="note">A afinação vem do texto da tab ("Tuning:", "Drop D", "meio tom abaixo", "Capo 2") ou dos nomes das linhas (D| na corda grave). Dá para trocar aqui e depois nos Ajustes da sala.</p>`;
+  const ta=$('#txt'),pv=$('#prev');let st=null;
+  function draw(reset){
+    const p=ta.value.trim()?parse(ta.value):null;
+    if(!p||!p.notes.length){pv.innerHTML=`<span class="label">Prévia</span><p class="muted small">Cole uma tab ou use um exemplo.</p>`;st=null;return;}
+    if(reset||!st){const d=detectTuning(ta.value,p.inst,p.labels);st={inst:p.inst,tun:d.tun,capo:d.capo,src:d.src+(d.capoSrc?' · capo pelo texto '+d.capoSrc:''),forced:false};}
+    pv.innerHTML=`<span class="label">Prévia</span>
+    <div><b style="font:600 17px var(--font-display)">${p.inst==='baixo'?'Baixo de '+p.n+' cordas':'Guitarra / violão'}</b><br><span class="small muted">detectado · ${p.blocks.length} trecho(s) · ${p.notes.length} notas</span></div>
+    <div class="tun-box" id="tbox"></div>
+    <ul id="diff"></ul>
+    <button class="btn primary wide" id="salvar">Salvar e abrir →</button>`;
+    const df=()=>{const d=diffText(st.inst,st.tun,st.capo);$('#diff').innerHTML=d.length?d.map(x=>`<li>· ${esc(x)}</li>`).join(''):'<li>✓ afinação padrão</li>';};
+    tunEditor($('#tbox'),st,df);df();
+    $('#salvar').onclick=()=>{const t=ta.value.split('\n').find(l=>l.trim()&&!LINE.test(l)&&!/^(tuning|afina|capo)/i.test(l.trim()))||'Tab sem nome';
+      const id='n'+Date.now();items.unshift({id,title:t.trim().slice(0,60),text:ta.value,inst:st.inst,tun:st.tun.slice(),capo:st.capo,bpm:90});location.hash='#/tocar/'+id;};
+  }
+  ta.oninput=()=>draw(true);
+  v.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{ta.value=T[b.dataset.x];draw(true);});
+  draw(true);
+}
+
+function sala(v,id){
+  const it=items.find(i=>i.id===id);if(!it){location.hash='#/tabs';return;}
+  let p=parse(it.text),cur=-1,playing=false,timer=null;
+  const evCols=[...new Set(p.notes.map(n=>n.g))].sort((a,b)=>a-b);
+  v.innerHTML=`<div class="sala-top"><div><a class="crumb" href="#/tabs">← Minhas tabs</a>
+    <div class="ttl"><h1 class="title">${esc(it.title)}</h1><span class="tag" id="tag"></span></div></div>
+    <div class="row" style="display:flex;gap:8px;width:auto;border:0;padding:0;cursor:default"><button class="btn" id="bAf">Afinar</button><button class="btn" id="bSet">Ajuste de afinação</button></div></div>
+    <div class="band" id="band"></div>
+    <div class="now" id="now"></div><div class="vis" id="vis"></div><pre class="tab" id="tab"></pre>
+    <p class="note">As casas são as da tab (o que você toca). O som, os nomes das notas e o tom usam a afinação. Cordas alteradas ficam sublinhadas no braço.</p>
+    <div class="tp"><button class="icon-btn" id="prv" aria-label="Anterior">‹</button><button class="play" id="pl" aria-label="Tocar"></button><button class="icon-btn" id="nxt" aria-label="Próxima">›</button>
+    <div class="tempo"><b>${it.bpm}</b>BPM</div><span class="sp"></span><span class="small muted" id="tim"></span></div>`;
+  const PLAY='<svg width="18" height="20" viewBox="0 0 18 20"><path d="M2 1 L17 10 L2 19 Z" fill="#fff"/></svg>',PAUSE='<svg width="16" height="18" viewBox="0 0 16 18"><rect x="1" y="1" width="5" height="16" fill="#fff"/><rect x="10" y="1" width="5" height="16" fill="#fff"/></svg>';
+  const midi=n=>it.tun[n.s]+it.capo+n.fret;
+  const std=()=>it.tun.length===5&&it.inst==='baixo'?PRESETS.baixo[3][2]:STD[it.inst];
+  function lastEv(){let e=-1;for(const g of evCols)if(g<=cur)e=g;return e;}
+  function drawBand(){
+    const d=diffText(it.inst,it.tun,it.capo);
+    $('#tag').textContent=(it.inst==='baixo'?'TAB · BAIXO':'TAB')+tunTag(it);
+    $('#band').hidden=!d.length;
+    $('#band').innerHTML=`<div><b>${esc(nameOf(it.inst,it.tun))}${it.capo?' · capo '+it.capo:''}</b><br><span>${esc(d.join(' · '))}</span></div><button class="btn solid" id="bAf2">Afinar agora</button>`;
+    const b=$('#bAf2');if(b)b.onclick=afinador;
+    $('#tim').textContent=it.inst==='baixo'?'Baixo limpo':'Boss SD-1';
+  }
+  function drawNeck(){
+    const n=it.tun.length,bass=it.inst==='baixo',open=!it.capo&&p.notes.some(q=>q.fret===0),W=720,L=open?86:50,R=708,T=26,sp=bass?42:32,B=T+(n-1)*sp,cp=it.capo;
+    const fr=p.notes.map(x=>x.fret+cp);let f0=Math.max(1,Math.min(...fr,cp||99)-1),f1=Math.max(...fr)+1;if(cp)f0=Math.max(1,Math.min(f0,cp));if(f1-f0<7)f1=f0+7;
+    const cols=f1-f0+1,fw=(R-L)/cols,X=f=>f===0?L-28:L+(f-f0+.5)*fw,Y=s=>T+(n-1-s)*sp;
+    const e=lastEv(),now=p.notes.filter(x=>x.g===e),sd=std();
+    let s=`<svg viewBox="0 0 ${W} ${B+54}" aria-hidden="true"><rect x="${L-8}" y="${T-20}" width="${R-L+16}" height="${B-T+40}" style="fill:var(--neck-bg)"/>`;
+    for(let i=0;i<n;i++){const ch=it.tun[i]!==sd[i];
+      s+=`<line x1="${L}" y1="${Y(i)}" x2="${R}" y2="${Y(i)}" style="stroke:var(--neck-ink)" stroke-width="${bass?2.4+(n-1-i)*.9:.8+(n-1-i)*.35}"/>`;
+      s+=`<text x="20" y="${Y(i)}" style="fill:${ch?'var(--text)':'var(--neck-label)'}" font-family="Jost" font-size="${ch?17:15}" font-weight="${ch?700:500}" text-anchor="middle" dominant-baseline="central">${nm(it.tun[i])}</text>`;
+      if(ch)s+=`<line x1="10" y1="${Y(i)+12}" x2="30" y2="${Y(i)+12}" style="stroke:var(--text)" stroke-width="2.5"/>`;}
+    for(let k=0;k<=cols;k++)s+=`<line x1="${L+k*fw}" y1="${T-20}" x2="${L+k*fw}" y2="${B+20}" style="stroke:var(--neck-ink)" stroke-width="${k===0&&f0===1?7:2.5}"/>`;
+    if(cp){const x=L+(cp-f0+.9)*fw;s+=`<rect x="${x-5}" y="${T-24}" width="10" height="${B-T+48}" style="fill:var(--text)"/><text x="${x}" y="${T-30}" style="fill:var(--text)" font-family="JetBrains Mono" font-size="11" font-weight="600" text-anchor="middle">CAPO</text>`;}
+    const seen=new Set();
+    for(const x of p.notes){const k=x.s+'/'+x.fret;if(seen.has(k))continue;seen.add(k);
+      s+=`<circle cx="${X(x.fret+cp)}" cy="${Y(x.s)}" r="${bass?15:13}" style="fill:var(--note-bg);stroke:var(--note-ink)" stroke-width="2"/><text x="${X(x.fret+cp)}" y="${Y(x.s)}" style="fill:var(--note-ink)" font-family="Jost" font-weight="600" font-size="${bass?14:12}" text-anchor="middle" dominant-baseline="central">${x.fret}</text>`;}
+    for(const x of now)s+=`<circle cx="${X(x.fret+cp)}" cy="${Y(x.s)}" r="${bass?27:22}" fill="none" style="stroke:var(--accent)" stroke-width="3"/><circle cx="${X(x.fret+cp)}" cy="${Y(x.s)}" r="${bass?21:17}" style="fill:var(--cur-bg)"/><text x="${X(x.fret+cp)}" y="${Y(x.s)}" style="fill:var(--cur-ink)" font-family="Jost" font-weight="700" font-size="${bass?18:15}" text-anchor="middle" dominant-baseline="central">${nm(midi(x))}</text>`;
+    for(let f=f0;f<=f1;f++){const mk=[3,5,7,9,12,15].includes(f);s+=`<text x="${X(f)}" y="${B+44}" style="fill:${mk?'var(--text)':'var(--neck-label)'}" font-family="Jost" font-size="14" font-weight="${mk?600:400}" text-anchor="middle">${f}</text>`;}
+    $('#vis').innerHTML=s+'</svg>';
+    const x=now[0];
+    $('#now').innerHTML=x?`<span class="deg">${x.fret}</span><b>${now.map(q=>NN_PT[midi(q)%12]).join(' + ')}</b><span>${now.map(q=>`corda ${n-q.s} (${nm(it.tun[q.s])}) · casa ${q.fret}${cp?' (casa '+(q.fret+cp)+' no braço)':''} · ${nmo(midi(q))}`).join(' / ')}</span>`
+      :`<span class="deg off">▶</span><span>Aperte tocar ou use › para andar nota a nota</span>`;
+  }
+  function drawTab(){
+    const g=lastEv();
+    $('#tab').innerHTML=p.blocks.map(b=>b.lines.map(l=>{const k=g-b.g0;if(g<0||k<0||k>=b.cols.length)return esc(l.text);
+      const ci=b.cols[k];let len=/\d/.test(l.text[ci])&&/\d/.test(l.text[ci+1])?2:1;
+      return esc(l.text.slice(0,ci))+'<mark>'+esc(l.text.slice(ci,ci+len))+'</mark>'+esc(l.text.slice(ci+len));}).join('\n')).join('\n\n');
+  }
+  const draw=()=>{$('#pl').innerHTML=playing?PAUSE:PLAY;drawBand();drawNeck();drawTab();};
+  const fire=g=>p.notes.filter(n=>n.g===g).forEach(n=>pluck(midi(n),it.inst==='baixo'?1.1:0.8));
+  function tick(){cur++;if(cur>=p.total)cur=0;if(evCols.includes(cur))fire(cur);if(evCols.includes(cur)||cur===0)draw();}
+  function play(){A();playing=true;clearInterval(timer);timer=setInterval(tick,60000/it.bpm/4);draw();}
+  function pause(){playing=false;clearInterval(timer);draw();}
+  function step(d){pause();const i=d>0?evCols.find(g=>g>cur):[...evCols].reverse().find(g=>g<lastEv());if(i!=null){cur=i;fire(cur);}draw();}
+  $('#pl').onclick=()=>playing?pause():play();$('#prv').onclick=()=>step(-1);$('#nxt').onclick=()=>step(1);
+  /* afinador: notas de referência */
+  function afinador(){
+    const dlg=$('#dlg'),n=it.tun.length,sd=std();
+    dlg.innerHTML=`<div class="sh-h"><h2 class="heading">Afinar · ${esc(nameOf(it.inst,it.tun))}</h2><button class="icon-btn" id="dx" aria-label="Fechar">✕</button></div>
+    <div class="sh-b"><p class="small muted">Toque uma nota: ela fica soando até você parar ou fechar. Toque a corda junto e gire a tarraxa até soarem iguais.${it.capo?' Coloque o capotraste na casa '+it.capo+' depois de afinar.':''}</p>
+    ${it.tun.map((m,i)=>i).reverse().map(i=>`<div class="tn"><button class="pb" data-i="${i}" aria-pressed="false" aria-label="Tocar ${nm(it.tun[i])} sem parar">▶</button><div><b>${nm(it.tun[i])}</b> <small>${nmo(it.tun[i])} · ${n-i}ª corda</small></div><em>${it.tun[i]!==sd[i]?'era '+nm(sd[i]):''}</em></div>`).join('')}
+    <button class="btn wide" id="todas">▶ Tocar todas, da grave para a aguda</button></div>`;
+    const STOP='<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="1" y="1" width="12" height="12" fill="currentColor"/></svg>';
+    const reset=()=>dlg.querySelectorAll('.pb').forEach(x=>{x.classList.remove('on');x.innerHTML='▶';x.setAttribute('aria-pressed','false');x.setAttribute('aria-label','Tocar '+nm(it.tun[+x.dataset.i])+' sem parar');});
+    $('#dx').onclick=()=>dlg.close();
+    dlg.onclose=()=>{holdStop();reset();};             // fechar (✕ ou Esc) para o som
+    dlg.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{
+      const on=b.classList.contains('on');reset();
+      if(on){holdStop();return;}                          // 2º clique na mesma corda: para
+      holdStart(it.tun[+b.dataset.i]);b.classList.add('on');b.innerHTML=STOP;
+      b.setAttribute('aria-pressed','true');b.setAttribute('aria-label','Parar '+nm(it.tun[+b.dataset.i]));
+    });
+    $('#todas').onclick=()=>{holdStop();reset();it.tun.forEach((m,i)=>setTimeout(()=>pluck(m,1.6,0.25),i*700));};
+    dlg.showModal();
+  }
+  function ajustes(){
+    const dlg=$('#dlg'),st={inst:it.inst,tun:it.tun.slice(),capo:it.capo,src:'',forced:false};
+    dlg.onclose=null;
+    dlg.innerHTML=`<div class="sh-h"><h2 class="heading">Ajuste de afinação</h2><button class="icon-btn" id="dx" aria-label="Fechar">✕</button></div><div class="sh-b"><div class="tun-box" style="border:0;padding:0" id="tb"></div></div>`;
+    tunEditor($('#tb'),st,()=>{it.tun=st.tun.slice();it.capo=st.capo;draw();});
+    $('#dx').onclick=()=>dlg.close();dlg.showModal();
+  }
+  $('#bAf').onclick=afinador;$('#bSet').onclick=ajustes;
+  const key=e=>{if($('#dlg').open)return;if(e.code==='Space'){e.preventDefault();playing?pause():play();}if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1);};
+  addEventListener('keydown',key);stop=()=>{clearInterval(timer);holdStop();removeEventListener('keydown',key);};
+  draw();
+}
+add('dropd','Riff do verso',T.dropd);add('meio','Solo do refrão',T.meio);add('capo','Dedilhado (capo 2)',T.capo);add('baixo','Baixo em Drop D',T.baixo);
+route();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # TabReader — documentação ponta a ponta (v2)
 
-30/11/2026 · atualizado em 01/12/2026 (baixo e bateria) · @João Vitor
+30/11/2026 · atualizado em 01/12/2026 (baixo, bateria e afinações) · @João Vitor
 
 ## Resumo
 
@@ -62,6 +62,16 @@ Um app só; o que muda é a **vista do instrumento**. Biblioteca, sala de práti
 - **Bateria**: um caractere = uma semicolcheia (4 por tempo; ajustável em "Colunas por tempo") e as barras `|` não contam tempo, então o ritmo é exato, pausas inclusive; a repetição fecha no fim do compasso. A grade mostra 2 compassos (1 no celular), a contagem `1 e & a` e uma linha que acompanha o tempo. Membro: a linha de mãos manda; senão chimbal/pratos na mão direita, caixa na esquerda, tons na direita, bumbo no pé direito (`limbsOf`).
 - Protótipos: `prototipos/instrumentos-sala.html`, `instrumentos-telas.html` e `instrumentos-navegavel.html` (navegável).
 
+## Afinações e capotraste (`js/core/afinacao.js`, `js/ui/afinacao.js`)
+
+- **Descoberta** (`detectTuning`, na nova tab e ao abrir uma tab antiga): texto da tab ("Tuning: Eb Ab Db Gb Bb Eb", "Afinação: DADGAD", "Drop D", "Half step down", "meio tom abaixo"...) > nomes das linhas (`D|` na corda grave, `c#|`...) > padrão. Capotraste por "Capo 2" / "capotraste na casa 2".
+- **Prontas**: guitarra/violão — Padrão, Meio tom abaixo, Um tom abaixo, Drop D, Drop C#, Drop C, DADGAD, Open G, Open D; baixo — Padrão, Meio tom, Um tom, Drop D; 5 cordas — Padrão, Meio tom, Drop A. Ou personalizada (cada corda com − e +, até 7 semitons da padrão).
+- **Modelo**: o item guarda `tuning` (MIDI por corda, de cima para baixo, como `TUNING`) e `capo`. As casas continuam as da tab (o que se toca); o som, os nomes das notas, os graus e o tom provável usam `tuning + capo`.
+- **Nova tab**: a prévia mostra a afinação, de onde veio e o que muda ("6ª corda E → D", "todas as cordas meio tom abaixo"), com o editor.
+- **Sala**: etiqueta (`TAB · DROP D · CAPO 2`), faixa com a afinação e "Afinar agora", botões **Afinar** e **Ajuste de afinação** (só tabs) além de Ajustes. No braço, cordas alteradas com o nome forte e sublinhado (sem vermelho) e barra "CAPO"; a nota diz "casa 0 (casa 2 no braço)".
+- **Afinar**: cada corda com a nota de referência (`motor.toneStart/toneStop`), que **soa até parar** no mesmo botão ou fechar a janela (✕, Esc ou sair da sala); toca mesmo com "Som" desligado.
+- Exercícios continuam na afinação padrão.
+
 ## Fluxo do usuário
 
 1. **Chegada (`#/`)** — pública: sem login mostra "Criar conta grátis" e "Entrar"; com login, promessa ("Cole uma tablatura. Veja e ouça corda por corda."), duas ações (Abrir uma tab · Praticar escalas), "como funciona" em 3 passos e, se houver, "Continuar de onde parou".
@@ -84,13 +94,13 @@ js/   main.js              ← login obrigatório, rotas, navegação, menu da c
       sessao.js            ← o que está aberto (tab ou exercício), tempo-alvo, velocidade, progresso
       player.js            ← reprodução: tempo, trechos, loop, contagem, respiro, metrônomo (sem DOM)
       tema.js              ← claro / escuro / automático
-      core/  parser.js (+ baixo, bateria, detecção) · gerador.js · baixo.js · bateria.js · teoria.js  ← sem DOM, testados no Node
+      core/  parser.js (+ baixo, bateria, detecção) · gerador.js · baixo.js · bateria.js · afinacao.js · teoria.js  ← sem DOM, testados no Node
       audio/ motor.js (corda física, timbres, baixo, bateria, metrônomo) · nam.js (rede neural do pedal) · bateria.js (síntese das peças)
       dados/ store.js (biblioteca e preferências) · rotinas.js · demo.js · sd1.js · ir-ac30.js
-      ui/    dom.js (utilitários, símbolos dos instrumentos) · braco.js (braço em SVG) · bateria.js (grade + kit)
+      ui/    dom.js (utilitários, símbolos dos instrumentos) · braco.js (braço em SVG) · bateria.js (grade + kit) · afinacao.js (editor e Afinar)
       telas/ chegada.js · entrar.js · biblioteca.js · nova.js · sala.js · palco.js · exercicios.js
 assets/ logo.webp · icone.svg · fontes/ (Jost, Inter, JetBrains Mono — SIL OFL)
-tests/  parser · gerador · nam (+ fixtures/nam-sd1.json) · store (nuvem falsa) · instrumentos (baixo e bateria)
+tests/  parser · gerador · nam (+ fixtures/nam-sd1.json) · store (nuvem falsa) · instrumentos (baixo e bateria) · afinacao
 firestore.rules            ← regras de segurança do Firestore
 docs/firebase.md           ← passo a passo do Firebase
 prototipos/                ← referências de design (HTML estático)
@@ -170,7 +180,7 @@ Celular deitado: braço grande (na bateria, a grade; a fila "a seguir" mostra pe
 
 Depois do login, tudo na **conta** (Firestore, ver "Contas e nuvem"); no modo local de desenvolvimento, em `localStorage` (`tabreader.v1`). Mesmo modelo nos dois:
 
-- `items`: tabs (`id, title, text, inst, strings, key, notes, phrases, createdAt, openedAt, practicedAt, done[], best, target, speed, sec`). Estado: Nova (nunca praticada), Em andamento, Dominada (todas as frases).
+- `items`: tabs (`id, title, text, inst, strings, tuning, capo, key, notes, phrases, createdAt, openedAt, practicedAt, done[], best, target, speed, sec`). Estado: Nova (nunca praticada), Em andamento, Dominada (todas as frases).
 - `ex`: progresso dos exercícios por assinatura (`raiz-escala-posição-padrão-ritmo`).
 - `routine`: rotina do dia (data, passos feitos de cada rotina — uma por instrumento —, sequência).
 - `settings`: tema, timbre, modo do SD-1, timbre do baixo, instrumento dos exercícios, som, metrônomo, contagem, respiro, loop, espaçamento, braço, notas do trecho.
@@ -192,6 +202,8 @@ Botões e alvos com 44 px ou mais (96 px no Palco); contorno de foco visível; "
 | Fluxo completo no navegador: nova tab → sala → tocar → frase → dominada → ajustes → palco → biblioteca; rotina; objetivo com progressivo (60 → 65 → 70%); monte o seu | navegador do app, `localhost` | sem erros |
 | Baixo e bateria: detecção, baixo de 5 cordas, ritmo exato da bateria, mãos e membros, 192 exercícios de baixo relidos iguais, exercícios de bateria, sons finitos | `tests/instrumentos.test.mjs` | ok |
 | Baixo e bateria no navegador (modo local): biblioteca com filtro, nova tab com detecção e troca, sala do baixo e da bateria tocando, exercícios dos 3 instrumentos, Palco 844×390, celular 375 px | navegador do app | sem erros |
+| Afinações: padrão, Drop D pelas linhas, texto (Tuning:, Drop C, meio tom, DADGAD), capotraste, baixo Drop D e 5 cordas, tom muda e casas não | `tests/afinacao.test.mjs` | ok |
+| Afinações no navegador (modo local): nova tab detecta Drop D, sala com faixa/etiqueta/capo, Ajuste de afinação (Drop C + capo 2 salvos no item), Afinar (soa até parar, troca, para ao fechar), celular 375 px | navegador do app | sem erros |
 | Armazenamento na conta com nuvem falsa: carregar, gravar só o que mudou, excluir, tentar de novo após falha, migrar tabs do navegador uma vez | `tests/store.test.mjs` | ok |
 | Login sem Firebase: chegada pública, rota protegida → login, abas, validação, mostrar senha, modo local, menu da conta, sair | navegador do app | sem erros |
 | Celular 375 px (todas as telas) e Palco 844×390 | navegador do app | sem rolagem lateral; textos do braço ≥ 10 px |

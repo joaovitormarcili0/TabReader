@@ -2,7 +2,8 @@
 /* Onde fica: na CONTA do usuário (Firestore, via attachCloud) depois do login;
    antes do login, ou no "modo local de desenvolvimento", no localStorage deste navegador.
    Modelo
-   item (tab):  {id, title, text, inst:'guitarra'|'baixo'|'bateria', strings (baixo: 4|5), key:{pc,minor}, notes, phrases, createdAt, openedAt, practicedAt,
+   item (tab):  {id, title, text, inst:'guitarra'|'baixo'|'bateria', strings (baixo: 4|5),
+                 tuning:[MIDI por corda, de cima para baixo], capo, key:{pc,minor}, notes, phrases, createdAt, openedAt, practicedAt,
                  done:[frases dominadas], best:BPM, target:BPM, speed:%, sec:{pa,pb}|null}
    ex[assinatura]: {best, practicedAt}            (exercícios: assinatura = parâmetros)
    routine:        {date:'AAAA-MM-DD', id, done:[passos], streak, lastFull}
@@ -81,9 +82,9 @@ export function setSetting(k,v){data.settings[k]=v;touchMeta();save();if(remote)
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 export const items=()=>data.items;
 export const getItem=id=>data.items.find(x=>x.id===id)||null;
-export function addItem({title,text,id,inst}){
+export function addItem({title,text,id,inst,tuning,capo}){
   const now=Date.now();
-  const it=normItem({id:id||newId(),title:title||'Tab sem nome',text,createdAt:now,openedAt:now,...(inst?{inst}:{})});
+  const it=normItem({id:id||newId(),title:title||'Tab sem nome',text,createdAt:now,openedAt:now,...(inst?{inst}:{}),...(tuning?{tuning,capo:capo||0}:{})});
   data.items.unshift(it);touchItem(it.id);save(true);return it;
 }
 export function updateItem(id,patch){const it=getItem(id);if(it){Object.assign(it,patch);touchItem(id);save();}return it;}

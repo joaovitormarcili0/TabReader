@@ -9,6 +9,7 @@ Documentação: `Leitor de Tablatura — documentação ponta a ponta.md` (v2). 
 - **Design system** (`prototipos/design-system.html`, `css/tokens.css`): use sempre tokens (`var(--accent)` etc.), nunca cores diretas — o app tem tema **claro, escuro e automático**. **Cantos sempre retos** (a única curva é o círculo: nota/tocar). Vermelho (`--accent`) só para ação e "está tocando"; no máximo um botão primário por tela. Fontes: Jost (títulos), Inter (UI), JetBrains Mono (tab/rótulos), hospedadas em `assets/fontes/`.
 - **Braço só minimalista** (`js/ui/braco.js`): cores por classes `.nk-*`/`.n-*` em `css/telas.css`, nunca atributos de cor fixos. Largura lógica 440–720 conforme a tela; textos ≥ ~10–12 px reais no celular.
 - **Timbres**: guitarra só Boss SD-1 (padrão) e Guitarra limpa; baixo: limpo (padrão) e com drive; bateria: acústica sintetizada. A IR AC30 e o amp estilo Vox (`VOX.voxcrunch`, `SD1_AMP`) ficam por dentro da cadeia do SD-1. Ao mexer no som, compare com renderização offline e mantenha RMS ~0,1 (tab de exemplo; baixo e bateria no mesmo nível).
+- **Afinações**: o item guarda `tuning` (MIDI de cima para baixo) e `capo`; casas = as da tab, som/nomes/graus = afinação + capo. `js/core/afinacao.js` (presets, `detectTuning`, `tuningDiff`), `js/ui/afinacao.js` (editor, Afinar com nota contínua). Cordas alteradas no braço: negrito + sublinhado, nunca vermelho.
 - **Instrumentos**: o item guarda `inst` ('guitarra'|'baixo'|'bateria'); `detectInstrument`/`parseFor` em `js/core/parser.js`. Vermelho continua só para ação/tocando; instrumentos se distinguem pelo símbolo (`instGlyph`) e pela etiqueta.
 - `js/core/*`, `js/audio/nam.js` e `js/audio/bateria.js` **não podem usar DOM** (testados no Node). O gerador de exercícios deve continuar passando nas 11.520 combinações (guitarra) e nas 192 do baixo.
 - NAM: AudioWorklet só em contexto seguro (https, localhost); senão ScriptProcessor; qualquer falha cai no drive provisório, nunca deixa o app mudo.
@@ -24,6 +25,7 @@ Documentação: `Leitor de Tablatura — documentação ponta a ponta.md` (v2). 
 | `js/sessao.js` | O que está aberto (tab/exercício), tempo-alvo × velocidade %, trecho, frases dominadas, melhor BPM, treino progressivo |
 | `js/player.js` | Reprodução sem DOM: tempo, trecho, loop com contagem e respiro, metrônomo no relógio do áudio; eventos `load/step/count/section/play/pause/loop` |
 | `js/core/parser.js` | Tab ASCII → passos; barras, frases (`findPhrases`), `blocks` (texto p/ cursor); baixo 4/5, bateria (`parseDrumTab`, `drumPhrases`, `limbsOf`), `detectInstrument`, `parseFor` |
+| `js/core/afinacao.js` | Afinações prontas, detecção pela tab (texto, nomes das linhas), capotraste, diferenças para a padrão |
 | `js/core/baixo.js`, `js/core/bateria.js` | Exercícios de baixo (linhas, arpejos, escalas) e de bateria (rudimentos, grooves, viradas) → tab ASCII |
 | `js/core/gerador.js` | Exercícios → tab ASCII (escalas, posições, padrões, ritmo) |
 | `js/core/teoria.js` | Afinação, nomes, grau, tom provável (`detectKey`) |
@@ -47,4 +49,4 @@ Documentação: `Leitor de Tablatura — documentação ponta a ponta.md` (v2). 
 - Celular: viewport "mobile" (375 px) e Palco 844×390 no navegador do app; confira `scrollWidth === innerWidth`.
 
 ## Estado
-v2 publicada (`main`), com login Firebase e, desde 01/12/2026, baixo e bateria. Falta: teste em celular real (iPhone/Android), ouvir baixo/bateria em fones reais, licenças de IR/NAM antes de divulgar.
+v2 publicada (`main`), com login Firebase e, desde 01/12/2026, baixo e bateria; afinações e capotraste prontos localmente. Falta: teste em celular real (iPhone/Android), ouvir baixo/bateria em fones reais, licenças de IR/NAM antes de divulgar.

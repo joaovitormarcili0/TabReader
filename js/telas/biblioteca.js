@@ -1,6 +1,7 @@
 // TabReader · Minhas tabs (#/tabs)
 import {$,esc,ago,shapeSvg,toast,instGlyph,INST_NOME} from '../ui/dom.js';
 import {detectInstrument} from '../core/parser.js';
+import {tuningName,isStandard} from '../core/afinacao.js';
 import {EX_NOTE_PT} from '../core/gerador.js';
 import * as store from '../dados/store.js';
 
@@ -67,7 +68,8 @@ export function render(view){
       :`<div class="lrow lrow-h" aria-hidden="true"><span>Tab</span><span>Progresso por frase</span><span>Estado</span><span>Melhor tempo</span><span>Aberta</span><span></span></div>`+
       list.map(it=>{
         const [cls,lab]=ST[store.statusOf(it)],ins=instOf(it),drum=ins==='bateria';
-        const what=ins==='baixo'?`Baixo${it.strings?' '+it.strings+' cordas':''} · `:drum?'Bateria · ':'';
+        const tun=!drum&&it.tuning&&!isStandard(ins,it.tuning)?tuningName(ins,it.tuning)+' · ':'';
+        const what=(ins==='baixo'?`Baixo${it.strings?' '+it.strings+' cordas':''} · `:drum?'Bateria · ':'')+tun+(it.capo?'capo '+it.capo+' · ':'');
         return `<div class="lrow"><a class="l-name" href="#/tocar/${encodeURIComponent(it.id)}"><span class="l-ins" title="${INST_NOME[ins]}">${instGlyph(ins,30)}</span>
           <span><b>${esc(it.title)}</b><small>${what}${it.notes?it.notes+(drum?' batidas · '+it.phrases+' compassos':' notas · '+it.phrases+' frases'):'ainda não aberta'}${it.key&&!drum?' · '+keyName(it.key):''}</small></span></a>
           <span class="l-prog">${prog(it,'mini')}<small>${it.phrases?it.done.length+'/'+it.phrases:'—'}</small></span>

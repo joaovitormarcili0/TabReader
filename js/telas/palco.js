@@ -41,7 +41,7 @@ export function render(view,sub){
     else{
       const notes=(P.sec?P.steps.slice(P.sec.a,P.sec.b+1):P.steps).flatMap(s=>s.notes);
       neck.build({notes,label:ctx.label,key:ctx.key,scale:ctx.scale,showTonic:ctx.kind==='ex'||ctx.label==='degree',
-        scalePcs:null,range:S.range,ghost:S.ghost,exercise:ctx.kind==='ex',snames:ctx.snames,tuning:ctx.tuning});
+        scalePcs:null,range:S.range,ghost:S.ghost,exercise:ctx.kind==='ex',snames:ctx.snames,tuning:ctx.tuning,changed:ctx.changed,capo:ctx.capo});
     }
     if(P.idx>=0&&!player.counting())step(P.idx);
   }

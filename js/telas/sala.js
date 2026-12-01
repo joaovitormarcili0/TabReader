@@ -3,6 +3,8 @@ import {$,esc,segHtml,bindSeg,setSeg,toast,INST_NOME} from '../ui/dom.js';
 import {createNeck} from '../ui/braco.js';
 import {createDrums,lanesOf,PIECE_NAME,LIMB_NAME} from '../ui/bateria.js';
 import {limbsOf} from '../core/parser.js';
+import {tuningName,tuningDiff,presetOf,isStandard} from '../core/afinacao.js';
+import {tuningEditor,openTuner} from '../ui/afinacao.js';
 import {SNAME,NN,pcOf,noteName,degreeOf} from '../core/teoria.js';
 import {measureOf} from '../core/parser.js';
 import {EX_NOTE_PT,EX_NOTE} from '../core/gerador.js';
@@ -22,7 +24,7 @@ export function render(view,sub){
   if(!ctx){view.innerHTML=`<div class="wrap page"><h1 class="display-l">Não encontrei essa tab</h1><p class="muted" style="margin:12px 0 24px">Ela pode ter sido excluída.</p><a class="btn primary" href="#/tabs">Ir para Minhas tabs</a></div>`;return;}
   const S=store.settings();
   const isTab=ctx.kind==='tab',drum=ctx.inst==='bateria',bass=ctx.inst==='baixo';
-  const SN=ctx.snames||SNAME,unit=drum?['compasso','compassos','Compasso','Compassos']:['frase','frases','Frase','Frases'];
+  const sn=i=>(ctx.snames||SNAME)[i],strs=!drum,unit=drum?['compasso','compassos','Compasso','Compassos']:['frase','frases','Frase','Frases'];
   const instTag=ctx.inst==='guitarra'?'':' · '+(bass?'BAIXO'+(isTab&&ctx.parsed.strings===5?' 5':''):'BATERIA');
   if(!isTab&&mode==='ouvir')mode='praticar';
   view.innerHTML=`
@@ -30,14 +32,17 @@ export function render(view,sub){
     <header class="sala-top"><div class="wrap sala-top-in">
       <div class="sala-id">
         <a class="crumb" href="${ctx.back}">← ${esc(ctx.backLabel)}</a>
-        <div class="ttl"><h1 class="title">${esc(ctx.title)}</h1><span class="tag">${isTab?'TAB':'EXERCÍCIO'}${instTag}</span></div>
+        <div class="ttl"><h1 class="title">${esc(ctx.title)}</h1><span class="tag" id="tag"></span></div>
         ${ctx.subtitle?`<p class="small muted">${esc(ctx.subtitle)} · ${esc(ctx.ex.notes)}</p>`:''}
       </div>
       <div class="row">
         ${segHtml('modo',[['ouvir','Ouvir'],['praticar','Praticar'],['palco','Palco']],mode,'Modo')}
+        ${strs?'<button class="btn" id="bTune" aria-haspopup="dialog">Afinar</button>':''}
+        ${strs&&isTab?'<button class="btn" id="bTunSet" aria-haspopup="dialog">Ajuste de afinação</button>':''}
         <button class="btn" id="bSet" aria-haspopup="dialog">Ajustes</button>
       </div>
     </div></header>
+    <div class="tun-band" id="tunBand" hidden></div>
     ${ctx.rotina?`<div class="rot-band"><div class="wrap rot-in"><span><b>Rotina de hoje</b> · passo ${ctx.rot+1} de ${ctx.rotina.steps.length} · meta ${ctx.target} BPM</span>
       <button class="btn solid" id="bStep">Concluir passo →</button></div></div>`:''}
     <div class="wrap sala-main">
@@ -89,7 +94,8 @@ export function render(view,sub){
     else{
       const notes=(P.sec?P.steps.slice(P.sec.a,P.sec.b+1):P.steps).flatMap(s=>s.notes);
       neck.build({notes,label:ctx.label,key:ctx.key,scale:ctx.scale,showTonic:!isTab||ctx.label==='degree',
-        scalePcs:isTab||!ctx.ex.pcs?null:ctx.ex.pcs,range:S.range,ghost:S.ghost,exercise:!isTab,snames:ctx.snames,tuning:ctx.tuning});
+        scalePcs:isTab||!ctx.ex.pcs?null:ctx.ex.pcs,range:S.range,ghost:S.ghost,exercise:!isTab,snames:ctx.snames,tuning:ctx.tuning,
+        changed:ctx.changed,capo:ctx.capo});
     }
     if(P.idx>=0&&!player.counting())drawStep(P.idx);
   }
@@ -113,7 +119,7 @@ export function render(view,sub){
     const extra=n=>(n.bendTo!=null?' · bend':'')+(n.vib?' · vibrato':'');
     const first=st.notes[0];
     nowEl.innerHTML=`<span class="deg">${esc(neck.label(first))}</span><b>${st.notes.map(noteName).join(' + ')}</b>`+
-      `<span class="det">${st.notes.map(n=>`corda ${n.string+1} (${SN[n.string]}) · casa ${n.fret}${(!isTab||ctx.label==='degree')?' · grau '+deg(n):''}${tech(n)}${extra(n)}`).join(' / ')}</span>`;
+      `<span class="det">${st.notes.map(n=>`corda ${n.string+1} (${sn(n.string)}) · casa ${n.fret}${ctx.capo?' (casa '+(n.fret+ctx.capo)+' no braço)':''}${(!isTab||ctx.label==='degree')?' · grau '+deg(n):''}${tech(n)}${extra(n)}`).join(' / ')}</span>`;
     drawCursor(i);markNow();
   }
   function drawIdle(){
@@ -124,7 +130,7 @@ export function render(view,sub){
     const f=P.steps[player.secA()];
     if(drum){drums.renderCount();nowEl.innerHTML=`<span class="deg count">${n}</span><b>Contagem</b><span class="det">começa no compasso ${beatOf(f).bar}</span>`;return;}
     neck.renderCount(f.notes);
-    nowEl.innerHTML=`<span class="deg count">${n}</span><b>Contagem</b><span class="det">primeira nota: corda ${f.notes[0].string+1} (${SN[f.notes[0].string]}), casa ${f.notes[0].fret}</span>`;
+    nowEl.innerHTML=`<span class="deg count">${n}</span><b>Contagem</b><span class="det">primeira nota: corda ${f.notes[0].string+1} (${sn(f.notes[0].string)}), casa ${f.notes[0].fret}</span>`;
   }
 
   /* ---------- tab em texto com cursor ---------- */
@@ -244,6 +250,31 @@ export function render(view,sub){
     dlg.showModal();
   }
   $('#bSet',view).onclick=openSettings;
+
+  /* ---------- afinação ---------- */
+  function drawTuning(){
+    const p=strs?presetOf(ctx.inst,ctx.tuning):null,std=strs&&isStandard(ctx.inst,ctx.tuning);
+    const tt=strs&&!std?' · '+(p?p.name:'Personalizada').toUpperCase():'';
+    $('#tag',view).textContent=(isTab?'TAB':'EXERCÍCIO')+instTag+tt+(ctx.capo?' · CAPO '+ctx.capo:'');
+    const band=$('#tunBand',view),d=strs?tuningDiff(ctx.inst,ctx.tuning,ctx.capo):[];
+    band.hidden=!d.length;
+    band.innerHTML=d.length?`<div class="wrap"><div><b>${esc(tuningName(ctx.inst,ctx.tuning))}${ctx.capo?' · capo '+ctx.capo:''}</b><br><span>${esc(d.join(' · '))}</span></div>
+      <button class="btn solid" id="bTune2" aria-haspopup="dialog">Afinar agora</button></div>`:'';
+    const b2=$('#bTune2',view);if(b2)b2.onclick=tuner;
+  }
+  const tuner=()=>openTuner(dlg,{inst:ctx.inst,tuning:ctx.tuning,capo:ctx.capo});
+  function tuneSettings(){
+    const st={inst:ctx.inst,tuning:ctx.tuning.slice(),capo:ctx.capo,src:'',forced:false};
+    dlg.innerHTML=`<header><h2 class="heading" id="dlgT">Ajuste de afinação</h2><button class="icon-btn" id="dClose" aria-label="Fechar">✕</button></header>
+      <div class="body"><div class="full tun-box" id="tunEd" style="border:0;padding:0"></div>
+      <p class="small muted full">As casas continuam as da tab. O som, os nomes das notas e o tom seguem a afinação.</p></div>`;
+    $('#dClose',dlg).onclick=()=>dlg.close();
+    tuningEditor($('#tunEd',dlg),st,()=>{sess.setTuning(st.tuning,st.capo);buildNeck();drawTuning();if(P.idx>=0)drawStep(P.idx);});
+    dlg.showModal();
+  }
+  if($('#bTune',view))$('#bTune',view).onclick=tuner;
+  if($('#bTunSet',view))$('#bTunSet',view).onclick=tuneSettings;
+  drawTuning();
   $('#bTone',view).onclick=openSettings;
 
   /* ---------- rotina ---------- */
@@ -281,5 +312,5 @@ export function render(view,sub){
   applyMode();buildNeck();drawTimeline();drawSpeed();drawTone();setPlayIcon();
   if(P.idx>=0)drawStep(P.idx);else drawIdle();
 
-  return ()=>{off();if(drums)drums.destroy();document.removeEventListener('keydown',onKey);window.removeEventListener('resize',onResize);};
+  return ()=>{off();motor.toneStop();if(drums)drums.destroy();document.removeEventListener('keydown',onKey);window.removeEventListener('resize',onResize);};
 }

@@ -14,11 +14,12 @@ export function createNeck(svg){
 
   /* c: {notes (as que definem a janela e as fantasmas), label:'fret'|'degree'|'name', key, scale,
          showTonic, scalePcs (exercício: escala inteira em volta), range:'fit'|'full', ghost, exercise,
-         snames/tuning (baixo: 4 ou 5 cordas, mais grossas)} */
+         snames/tuning (baixo: 4 ou 5 cordas, mais grossas), changed (cordas fora da afinação padrão),
+         capo (casa do capotraste: as casas da tab contam a partir dele)} */
   function build(c){
     C=c;svg.innerHTML='';
     const names=c.snames||SNAME,tun=c.tuning||TUNING,NS_=names.length,bass=NS_<6;
-    const fr=c.notes.map(n=>n.fret);
+    const cp=c.capo||0,fr=c.notes.map(n=>n.fret+cp);
     const maxF=fr.length?Math.max(...fr):12,minF=fr.length?Math.min(...fr):1;
     let lo,hi;
     if(c.range==='full'){lo=0;hi=Math.max(12,maxF);}
@@ -27,23 +28,30 @@ export function createNeck(svg){
     const start=Math.max(lo,1),nF=hi-start+1;
     // largura lógica menor em tela estreita: notas e números maiores no celular
     const W=Math.round(Math.min(720,Math.max(440,(svg.clientWidth||720)*1.3)));
-    const left=lo===0?64:44,right=W-12,sp=bass?50:46,top=46,bottom=top+(NS_-1)*sp;
+    const left=lo===0?92:44,right=W-12,sp=bass?50:46,top=46,bottom=top+(NS_-1)*sp;
     const H=bottom+52,fw=(right-left)/nF;
     svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
     const k=Math.max(1,W/(svg.clientWidth||W)),fs=px=>Math.max(px,12*k);   // ~12 px reais em tela estreita
-    const xF=f=>f===0?left-24:left+(f-start+0.5)*fw;
+    const xF=f=>f===0?left-34:left+(f-start+0.5)*fw;   // corda solta: antes da pestana, longe do nome
     const yS=s=>top+s*sp;
     const r=Math.min(17,fw*0.36,sp*0.38);
-    const cl=f=>Math.min(hi,Math.max(lo,f));
+    const cl=f=>Math.min(hi,Math.max(lo,f+cp));    // casa da tab → casa no braço (capotraste)
 
     el('rect',{x:left-8,y:top-26,width:right-left+16,height:bottom-top+52,class:'nk-bg'},svg);
     for(let s=0;s<NS_;s++){
-      el('line',{x1:lo===0?left-40:left,y1:yS(s),x2:right,y2:yS(s),class:'nk-ink','stroke-width':(bass?2.4+s*0.9:1+s*0.35).toFixed(2)},svg);
-      txt(svg,14,yS(s),names[s],{class:'nk-lab','font-size':Math.min(fs(15),26),'text-anchor':'middle','dominant-baseline':'central'});
+      el('line',{x1:lo===0?left-58:left,y1:yS(s),x2:right,y2:yS(s),class:'nk-ink','stroke-width':(bass?2.4+s*0.9:1+s*0.35).toFixed(2)},svg);
+      const ch=c.changed&&c.changed[s];          // corda fora da padrão: nome forte e sublinhado
+      txt(svg,16,yS(s),names[s],{class:'nk-lab'+(ch?' chg':''),'font-size':Math.min(fs(ch?16:15),26),'text-anchor':'middle','dominant-baseline':'central'});
+      if(ch)el('line',{x1:5,y1:yS(s)+fs(11),x2:27,y2:yS(s)+fs(11),class:'nk-chg'},svg);
     }
     for(let q=0;q<=nF;q++){
       const x=left+q*fw,nut=q===0&&start===1;
       el('line',{x1:x,y1:top-26,x2:x,y2:bottom+26,class:'nk-ink','stroke-width':nut?7:3},svg);
+    }
+    if(cp>=start&&cp<=hi){                          // capotraste: barra logo antes do traste da casa dele
+      const x=left+(cp-start+1)*fw-Math.min(10,fw*0.16);
+      el('rect',{x:x-5,y:top-30,width:10,height:bottom-top+60,class:'nk-capo'},svg);
+      txt(svg,x,top-36,'CAPO',{class:'nk-capolab','font-size':fs(11),'text-anchor':'middle'});
     }
     for(let f=start;f<=hi;f++){
       const mk=[3,5,7,9,12,15,17,19,21,24].includes(f);

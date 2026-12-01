@@ -5,15 +5,17 @@ import {detectKey} from '../core/teoria.js';
 import {EX_NOTE_PT} from '../core/gerador.js';
 import {DEMO_TAB} from '../dados/demo.js';
 import * as store from '../dados/store.js';
+import {detectTuning,tuningDiff} from '../core/afinacao.js';
+import {tuningEditor} from '../ui/afinacao.js';
 
-let draft='',forced=null;   // forced: instrumento escolhido pela pessoa (senão, o detectado)
+let draft='',forced=null,tun=null;   // tun: afinação da prévia {inst,tuning,capo,src,forced}   // forced: instrumento escolhido pela pessoa (senão, o detectado)
 
 /* Linhas que parecem tab (têm hífens e barra) mas não foram entendidas. */
 function suspicious(text){
   return text.replace(/\r/g,'').split('\n').filter(l=>(l.match(/-/g)||[]).length>=4&&/[|]/.test(l)&&!isTabLine(l)&&!isDrumLine(l));
 }
 function guessTitle(text){
-  const l=text.replace(/\r/g,'').split('\n').map(s=>s.trim()).find(s=>s&&!isTabLine(s)&&!isDrumLine(s)&&!/^[-|:\s]+$/.test(s)&&s.length<=60);
+  const l=text.replace(/\r/g,'').split('\n').map(s=>s.trim()).find(s=>s&&!isTabLine(s)&&!isDrumLine(s)&&!/^[-|:\s]+$/.test(s)&&!/^(tuning|afina|capo)/i.test(s)&&s.length<=60);
   return l||'Tab de '+new Date().toLocaleDateString('pt-BR');
 }
 
@@ -35,6 +37,7 @@ export function render(view){
       <aside class="preview" aria-live="polite">
         <span class="label">Prévia</span>
         <div id="inst"></div>
+        <div id="tun" class="tun-box" hidden></div>
         <ul class="checks" id="checks"></ul>
         <label class="field"><span class="label">Nome</span><input class="input" id="title" maxlength="80"></label>
         <button class="btn primary big wide" id="save" disabled>Salvar e abrir →</button>
@@ -45,17 +48,29 @@ export function render(view){
   const ta=$('#tab',view),title=$('#title',view),save=$('#save',view);
   let titleTouched=false,t=0;
   attachGrip(ta,$('#grip',view),'tabHeight');
-  function check(){
+  function check(keepTun){
     draft=ta.value;
     const det=detectInstrument(ta.value),inst=forced||det.inst;
-    const r=parseFor(ta.value,inst),bad=inst==='bateria'?[]:suspicious(ta.value),empty=!ta.value.trim();
+    let r=parseFor(ta.value,inst);
+    const strs=inst!=='bateria'&&r.steps.length>0;
+    if(strs){                                     // afinação: descobre uma vez por texto/instrumento
+      if(!tun||tun.inst!==inst||tun.tuning.length!==r.strings){
+        const d=detectTuning(ta.value,inst,r.strings,r.labels);
+        tun={inst,tuning:d.tuning,capo:d.capo,forced:false,
+          src:(d.src?'detectada '+d.src:'a tab não indica outra')+(d.capoSrc?` · capo pelo texto "${d.capoSrc}"`:'')};
+      }
+      r=parseFor(ta.value,inst,{tuning:tun.tuning,capo:tun.capo});
+    }
+    const bad=inst==='bateria'?[]:suspicious(ta.value),empty=!ta.value.trim();
     const li=(ok,s)=>`<li class="${ok===true?'ok':ok===false?'bad':'info'}">${s}</li>`;
     const nome=inst==='baixo'?`Baixo de ${r.strings} cordas`:INST_NOME[inst];
-    const quem=inst==='bateria'?(r.blocks[0]?r.blocks[0].pieces.filter(Boolean).join(' · '):''):(r.snames||[]).slice().reverse().join(' ');
+    const quem=inst==='bateria'?(r.blocks[0]?r.blocks[0].pieces.filter(Boolean).join(' · '):''):'';                 // cordas: a afinação aparece logo abaixo
     $('#inst',view).innerHTML=empty?'':`<div class="inst-det">${instGlyph(inst,30)}<div><b>${nome}</b><span class="small muted">${forced?'escolhido por você':'detectado'}${quem?' · '+esc(quem):''}</span></div></div>
       <div class="seg inst-pick" role="group" aria-label="Instrumento" data-seg="instPick">${['guitarra','baixo','bateria'].map(k=>`<button type="button" data-v="${k}" aria-pressed="${inst===k}">${INST_NOME[k]}</button>`).join('')}</div>`;
     const pick=$('[data-seg="instPick"]',view);
     if(pick)pick.onclick=e=>{const b=e.target.closest('button[data-v]');if(!b)return;forced=b.dataset.v===det.inst?null:b.dataset.v;check();};
+    const tb=$('#tun',view);tb.hidden=!strs;
+    if(strs&&!keepTun)tuningEditor(tb,tun,()=>{check(true);});
     let h='';
     if(empty)h=li(null,'Cole uma tab em ASCII, abra um .txt ou use o exemplo.');
     else if(!r.steps.length)h=li(false,inst==='bateria'?'Não encontrei batidas. Use uma linha por peça, por exemplo <code>HH|x-x-x-x-|</code> e <code>SD|----o---|</code>.'
@@ -69,24 +84,26 @@ export function render(view){
       const n=r.steps.reduce((s,x)=>s+x.notes.length,0),ph=r.phrases,k=detectKey(r.steps);
       h=li(true,`${r.staves} ${r.staves===1?'trecho':'trechos'} de ${r.strings} linhas`)+li(true,`${n} notas em ${ph.length} ${ph.length===1?'frase':'frases'}`)+
         li(null,`Tom provável: ${EX_NOTE_PT[k.pc]} ${k.minor?'menor':'maior'}`)+(r.bars.length?li(null,`${r.bars.length} barras de compasso`):'');
+      const d=tuningDiff(inst,tun.tuning,tun.capo);
+      h+=d.length?d.map(x=>li(null,esc(x[0].toUpperCase()+x.slice(1)))).join(''):li(true,'Afinação padrão');
     }
     if(bad.length)h+=li(false,`${bad.length} ${bad.length===1?'linha parecida com tab não foi entendida':'linhas parecidas com tab não foram entendidas'}: <code>${esc(bad[0].slice(0,40))}</code>`);
     $('#checks',view).innerHTML=h;
     save.disabled=!r.steps.length;
     if(!titleTouched)title.value=ta.value.trim()?guessTitle(ta.value):'';
   }
-  ta.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{forced=null;check();},120);});
+  ta.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{forced=null;tun=null;check();},120);});
   title.addEventListener('input',()=>{titleTouched=true;});
-  $('#demo',view).onclick=()=>{ta.value=DEMO_TAB;forced=null;titleTouched=true;title.value='Exemplo do TabReader';check();};
+  $('#demo',view).onclick=()=>{ta.value=DEMO_TAB;forced=null;tun=null;titleTouched=true;title.value='Exemplo do TabReader';check();};
   $('#file',view).onchange=e=>{
     const f=e.target.files[0];if(!f)return;
-    const rd=new FileReader();rd.onload=()=>{ta.value=String(rd.result);forced=null;titleTouched=true;title.value=f.name.replace(/\.txt$/i,'').slice(0,80);check();};rd.readAsText(f);
+    const rd=new FileReader();rd.onload=()=>{ta.value=String(rd.result);forced=null;tun=null;titleTouched=true;title.value=f.name.replace(/\.txt$/i,'').slice(0,80);check();};rd.readAsText(f);
   };
   const submit=()=>{
     if(save.disabled)return;
-    const inst=forced||detectInstrument(ta.value).inst;
-    const it=store.addItem({title:title.value.trim()||guessTitle(ta.value),text:ta.value,inst});
-    draft='';forced=null;location.hash='#/tocar/'+encodeURIComponent(it.id);
+    const inst=forced||detectInstrument(ta.value).inst,t=inst!=='bateria'&&tun&&tun.inst===inst?tun:null;
+    const it=store.addItem({title:title.value.trim()||guessTitle(ta.value),text:ta.value,inst,...(t?{tuning:t.tuning,capo:t.capo}:{})});
+    draft='';forced=null;tun=null;location.hash='#/tocar/'+encodeURIComponent(it.id);
   };
   save.onclick=submit;
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();submit();}});

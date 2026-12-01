@@ -7,6 +7,8 @@ import {makeExercise} from './core/gerador.js';
 import {makeBassExercise} from './core/baixo.js';
 import {makeDrumExercise} from './core/bateria.js';
 import {detectKey} from './core/teoria.js';
+import {detectTuning,standardOf,stringNames} from './core/afinacao.js';
+import * as motor from './audio/motor.js';
 import * as store from './dados/store.js';
 import * as player from './player.js';
 import {rotinaDoDia} from './dados/rotinas.js';
@@ -36,13 +38,18 @@ export function open(sub){
   if(sub.startsWith('tocar/')){
     const it=store.getItem(decodeURIComponent(sub.slice(6)));
     if(!it)return null;
-    const inst=it.inst||detectInstrument(it.text).inst;
-    const parsed=parseFor(it.text,inst);
+    const inst=it.inst||detectInstrument(it.text).inst,drum=inst==='bateria';
+    let tuning=it.tuning||null,capo=it.capo||0,fresh=false;
+    if(!drum&&!tuning){                           // tab antiga: descobre a afinação uma vez
+      const p0=parseFor(it.text,inst),d=detectTuning(it.text,inst,p0.strings,p0.labels);
+      tuning=d.tuning;capo=d.capo;fresh=true;
+    }
+    const parsed=parseFor(it.text,inst,{tuning,capo});
     if(!parsed.steps.length)return null;
-    const phrases=parsed.phrases,drum=inst==='bateria';
-    const k=drum?null:(it.key||detectKey(parsed.steps));
+    const phrases=parsed.phrases;
+    const k=drum?null:(!fresh&&it.key||detectKey(parsed.steps));
     store.updateItem(it.id,{openedAt:Date.now(),notes:parsed.steps.reduce((s,x)=>s+x.notes.length,0),phrases:phrases.length,key:k,inst,
-      ...(inst==='baixo'?{strings:parsed.strings}:{})});
+      ...(inst==='baixo'?{strings:parsed.strings}:{}),...(drum?{}:{tuning:parsed.tuning,capo})});
     ctx={sub,kind:'tab',inst,item:it,title:it.title,text:it.text,parsed,phrases,key:k?k.pc:0,minor:k?k.minor:null,scale:null,
       target:it.target||90,speed:it.speed||100,label:'fret',back:'#/tabs',backLabel:'Minhas tabs'};
   }else if(sub.startsWith('exercicio')){
@@ -61,9 +68,9 @@ export function open(sub){
       rotina,rot,back:'#/exercicios',backLabel:'Exercícios'};
   }else return null;
   cur=ctx;
-  ctx.snames=ctx.parsed.snames;ctx.tuning=ctx.parsed.tuning;
+  tuneCtx(ctx);
   player.load({steps:ctx.parsed.steps,bars:ctx.parsed.bars,phrases:ctx.phrases,exact:ctx.inst==='bateria',len:ctx.parsed.len||0,
-    inst:ctx.inst,tuning:ctx.parsed.tuning},
+    inst:ctx.inst,tuning:ctx.sounding},
     {bpm:Math.round(ctx.target*ctx.speed/100),cpb:ctx.kind==='ex'?ctx.ex.cpb:4});
   if(ctx.kind==='tab'&&ctx.item.sec&&ctx.phrases[ctx.item.sec.pb]){   // volta no trecho em que parou
     const s=ctx.item.sec;player.setSection({a:ctx.phrases[s.pa].a,b:ctx.phrases[s.pb].b,pa:s.pa,pb:s.pb});
@@ -71,6 +78,26 @@ export function open(sub){
   return ctx;
 }
 export function close(){if(cur){player.stopAll();cur=null;}}
+
+/* ---------- afinação e capotraste ---------- */
+function tuneCtx(ctx){
+  ctx.capo=ctx.parsed.capo||0;ctx.tuning=ctx.parsed.tuning;
+  if(ctx.inst==='bateria'){ctx.snames=null;ctx.changed=null;ctx.sounding=null;return;}
+  const std=standardOf(ctx.inst,ctx.tuning.length);
+  ctx.snames=stringNames(ctx.inst,ctx.tuning);
+  ctx.changed=ctx.tuning.map((v,i)=>v!==std[i]);
+  ctx.sounding=ctx.tuning.map(v=>v+ctx.capo);     // o que o motor toca (com o capotraste)
+}
+/* Troca a afinação da tab aberta: notas, tom, som e o item salvo. */
+export function setTuning(tuning,capo){
+  if(!cur||cur.kind!=='tab'||cur.inst==='bateria')return;
+  cur.parsed.tuning=tuning.slice();cur.parsed.capo=capo;
+  cur.parsed.steps.forEach(st=>st.notes.forEach(n=>{n.midi=tuning[n.string]+capo+n.fret;}));
+  tuneCtx(cur);
+  const k=detectKey(cur.parsed.steps);cur.key=k.pc;cur.minor=k.minor;
+  motor.stopAll();motor.setInstrument(cur.inst,cur.sounding);
+  store.updateItem(cur.item.id,{tuning:cur.tuning,capo,key:k});
+}
 
 /* ---------- velocidade ---------- */
 export const bpm=()=>Math.round(cur.target*cur.speed/100);
