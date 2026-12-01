@@ -6,12 +6,17 @@ import {SD1_CFG,SD1_MODES} from '../dados/sd1.js';
 import {namSpec,b64f32,namEngine,namProcessorMain} from './nam.js';
 
 /* Estado do módulo. configure() liga o motor às configurações e aos passos da música:
-   settings: {timbre:'sd1'|'clean', sd1, sound, metro, countIn}
+   settings: {timbre:'sd1'|'clean', sd1, sound, metro, countIn, vol:{count,metro,som} (0–100)}
    steps(): passos atuais · ups(): unidades de coluna por segundo (BPM efetivo) */
 let ac=null,S={timbre:'sd1',sd1:'Drive-III',sound:true,metro:false,countIn:true};
 let cfg={steps:()=>[],ups:()=>6};
-export function configure(o){cfg=Object.assign({},cfg,o);if(o.settings)S=o.settings;}
+export function configure(o){cfg=Object.assign({},cfg,o);if(o.settings){S=o.settings;applyVolumes();}}
 export const getContext=()=>ac;
+/* Volumes (0–100, padrão 70): ganho relativo em curva quadrática; 100 ≈ +6 dB, 0 = mudo. */
+export const VOL_PADRAO=70;
+export function volGain(v){const x=Math.max(0,Math.min(100,v==null?VOL_PADRAO:+v))/VOL_PADRAO;return x*x;}
+const vol=k=>volGain(S.vol&&S.vol[k]);
+export function applyVolumes(){if(ac&&somOut)somOut.gain.setTargetAtTime(vol('som'),ac.currentTime,0.02);}
 export function changeTimbre(){if(ac){stopAll();BUF.clear();ensureAudio();}}   // ao trocar timbre ou modo do SD-1
 /* Instrumento da música aberta: 'guitarra' | 'baixo' | 'bateria' (tuning: MIDI das cordas, de cima para baixo). */
 let INS={inst:'guitarra',tuning:TUNING};
@@ -35,7 +40,7 @@ const TIMBRES={
 const BUF_SEC=3,BUF_VARIANTS=3;                   // 3 variações por nota: repetições não soam idênticas
 const hz=m=>440*Math.pow(2,(m-69)/12);
 const BUF=new Map();
-let chain=null,master=null,irBuf=null,metroOut=null;
+let chain=null,master=null,irBuf=null,metroOut=null,somOut=null;
 const voices=[null,null,null,null,null,null];
 
 /* Atraso de fase (em amostras) dos filtros do laço, na frequência da nota:
@@ -272,7 +277,8 @@ function ensureAudio(force){                     // force: o afinador toca mesmo
       master=ac.createDynamicsCompressor();      // limitador: acordes e drive não estouram
       master.threshold.value=-8;master.knee.value=6;master.ratio.value=12;
       master.attack.value=0.003;master.release.value=0.2;
-      master.connect(ac.destination);
+      somOut=ac.createGain();somOut.gain.value=vol('som'); // volume do som, depois do limitador
+      master.connect(somOut);somOut.connect(ac.destination);
       metroOut=ac.createGain();metroOut.gain.value=0.6; // metrônomo fora do limitador
       metroOut.connect(ac.destination);
     }
@@ -389,7 +395,7 @@ function toneStart(midi){
   const o=ac.createOscillator(),o2=ac.createOscillator();
   o.type='sawtooth';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f*1.001;
   v.gain.setValueAtTime(0.0001,t);v.gain.exponentialRampToValueAtTime(0.22,t+0.03);v.gain.setTargetAtTime(0.14,t+0.03,0.4);
-  o.connect(lp);o2.connect(lp);lp.connect(v);v.connect(master);o.start(t);o2.start(t);
+  o.connect(lp);o2.connect(lp);lp.connect(v);v.connect(ac.destination);o.start(t);o2.start(t);   // fora do volume do som
   held={o,o2,v};
 }
 function toneStop(){
@@ -398,12 +404,13 @@ function toneStop(){
   h.v.gain.cancelScheduledValues(t);h.v.gain.setTargetAtTime(0.0001,t,0.04);
   try{h.o.stop(t+0.3);h.o2.stop(t+0.3);}catch(e){}
 }
-function metroClick(t,accent){                   // clique curto; o 1º tempo do compasso é mais agudo
+function metroClick(t,accent,counting){          // clique curto; o 1º tempo do compasso é mais agudo
   if(!ac||!metroOut)return;
+  const k=vol(counting?'count':'metro');if(k<0.002)return;   // contagem e metrônomo têm volumes próprios
   const o=ac.createOscillator(),g=ac.createGain();
   o.type='triangle';o.frequency.value=accent?1760:1100;
   g.gain.setValueAtTime(0.0001,t);
-  g.gain.exponentialRampToValueAtTime(accent?0.5:0.3,t+0.002);
+  g.gain.exponentialRampToValueAtTime((accent?0.5:0.3)*k,t+0.002);
   g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);
   o.connect(g);g.connect(metroOut);o.start(t);o.stop(t+0.06);
 }

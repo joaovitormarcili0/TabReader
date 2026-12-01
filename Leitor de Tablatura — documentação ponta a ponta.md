@@ -147,6 +147,7 @@ Mesmo parser da v1 (detalhes em `docs/historico-v1.md`): trechos de 6 linhas, ca
 - **Trecho** = frase ou intervalo de frases (`{a, b, pa, pb}`). Seleção na linha do tempo: 1 clique = uma frase; com uma frase selecionada, outro clique = intervalo; "Tudo" = solo inteiro.
 - **Loop** de `loopStart()` (1 compasso de contagem, se ligada) a `loopEnd()` (fim do trecho fechado num tempo inteiro + respiro). Na volta a sobra de tempo é mantida.
 - **Metrônomo** agendado no relógio do áudio a partir de uma âncora; acento no 1º tempo do trecho; a contagem clica mesmo com o metrônomo desligado.
+- **Volume** (alto-falante no rodapé da sala): Contagem, Metrônomo e Som, de 0 a 100 (padrão 70; ganho em curva quadrática, 100 ≈ +6 dB). Salvo em `settings.vol` e vale também no Palco. O Som entra depois do limitador; a nota do afinador não depende dele. Soltar o controle da contagem ou do metrônomo toca um clique de amostra.
 - **Velocidade**: tempo-alvo (BPM original da tab, padrão 90; meta da rotina nos exercícios, padrão 80) × porcentagem (40–130%).
 - **Treino progressivo**: começa em 60% e sobe 5% a cada volta completa, até 100%.
 - **Progresso**: cada volta completa registra "praticada" e o **melhor BPM**; nas tabs, "Marcar trecho como dominado" marca/desmarca as frases do trecho. O trecho em que parou é lembrado.
@@ -185,7 +186,7 @@ Depois do login, tudo na **conta** (Firestore, ver "Contas e nuvem"); no modo lo
 - `items`: tabs (`id, title, text, inst, strings, tuning, capo, key, notes, phrases, createdAt, openedAt, practicedAt, done[], best, target, speed, sec`). Estado: Nova (nunca praticada), Em andamento, Dominada (todas as frases).
 - `ex`: progresso dos exercícios por assinatura (`raiz-escala-posição-padrão-ritmo`).
 - `routine`: rotina do dia (data, passos feitos de cada rotina — uma por instrumento —, sequência).
-- `settings`: tema, timbre, modo do SD-1, timbre do baixo, instrumento dos exercícios, som, metrônomo, contagem, respiro, loop, espaçamento, braço, notas do trecho.
+- `settings`: tema, timbre, modo do SD-1, timbre do baixo, instrumento dos exercícios, som, metrônomo, contagem, volumes (`vol`), respiro, loop, espaçamento, braço, notas do trecho.
 - Migração: a "última tab" da v1 (`lastTab`) vira um item "Última tab (versão anterior)".
 - Na conta, as tabs e o progresso aparecem em qualquer aparelho.
 

@@ -16,6 +16,8 @@ import * as sess from '../sessao.js';
 import {setTheme} from '../tema.js';
 
 const PLAY='<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M2 1 L17 10 L2 19 Z" fill="currentColor"/></svg>';
+const SPEAKER='<svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><path d="M1 7 H5 L10 2.5 V17.5 L5 13 H1 Z" fill="currentColor"/><path d="M13.5 6.5 Q16 10 13.5 13.5 M16.5 3.5 Q21 10 16.5 16.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const VOLS=[['count','Contagem'],['metro','Metrônomo'],['som','Som']];
 const PAUSE='<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><rect x="2" y="1" width="5" height="18" fill="currentColor"/><rect x="11" y="1" width="5" height="18" fill="currentColor"/></svg>';
 let mode='praticar';
 
@@ -78,6 +80,12 @@ export function render(view,sub){
         <button class="chip" data-k="metro" aria-pressed="${S.metro}">Metrônomo</button>
         <button class="chip" data-k="sound" aria-pressed="${S.sound}">Som</button>
         <button class="chip" id="bProg" aria-pressed="${!!ctx.prog}" title="Começa em 60% e sobe 5% a cada volta, até 100%">Progressivo</button>
+      </div>
+      <div class="vol">
+        <button class="icon-btn" id="bVol" aria-expanded="false" aria-controls="volPop" aria-label="Volume da contagem, do metrônomo e do som" title="Volume">${SPEAKER}</button>
+        <div class="vol-pop" id="volPop" role="group" aria-label="Volume" hidden>
+          ${VOLS.map(([k,t])=>`<label class="vol-r"><span>${t}</span><input type="range" min="0" max="100" step="5" data-v="${k}" value="${(S.vol||{})[k]??motor.VOL_PADRAO}"><b>${(S.vol||{})[k]??motor.VOL_PADRAO}</b></label>`).join('')}
+        </div>
       </div>
       <button class="tone" id="bTone" aria-haspopup="dialog"></button>
     </div></footer>
@@ -192,6 +200,26 @@ export function render(view,sub){
     if(k==='metro'||k==='countIn'){if(v)motor.ensureAudio();player.metroResync();}
     if(k==='loop')drawTimeline();
   });
+  /* Volume: contagem, metrônomo e som; salvo nas preferências (vale também no Palco). */
+  const vb=$('#bVol',view),vp=$('#volPop',view);
+  const volOpen=o=>{vp.hidden=!o;vb.setAttribute('aria-expanded',String(o));};
+  vb.onclick=()=>{volOpen(vp.hidden);if(!vp.hidden)vp.querySelector('input').focus();};
+  const volOut=e=>{if(!vp.hidden&&!e.target.closest('.vol'))volOpen(false);};
+  document.addEventListener('pointerdown',volOut);
+  vp.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();volOpen(false);vb.focus();}});
+  vp.querySelectorAll('input').forEach(r=>{
+    const k=r.dataset.v;
+    r.oninput=()=>{
+      store.setSetting('vol',{...(store.settings().vol||{}),[k]:+r.value});
+      r.nextElementSibling.textContent=r.value;
+      if(k==='som')motor.applyVolumes();
+    };
+    r.onchange=()=>{                               // ouve o clique no volume novo
+      if(k==='som')return;
+      motor.ensureAudio(true);const ac=motor.getContext();
+      if(ac)motor.metroClick(ac.currentTime+0.03,k==='count',k==='count');
+    };
+  });
   $('#bProg',view).onclick=e=>{
     ctx.prog=!ctx.prog;e.currentTarget.setAttribute('aria-pressed',String(ctx.prog));
     if(ctx.prog&&ctx.speed>60){sess.setSpeed(60);drawSpeed();}
@@ -296,7 +324,7 @@ export function render(view,sub){
     else if(type==='loop'){sess.onLoopDone();drawSpeed();drawTimeline();}
   });
   const onKey=e=>{
-    if(dlg.open)return;
+    if(dlg.open||e.target.closest&&e.target.closest('.vol-pop'))return;
     const tg=(e.target.tagName||'').toLowerCase();
     if(tg==='input'&&e.target.type!=='range'||tg==='select'||tg==='textarea')return;
     if(e.code==='Space'){e.preventDefault();player.toggle();}
@@ -312,5 +340,5 @@ export function render(view,sub){
   applyMode();buildNeck();drawTimeline();drawSpeed();drawTone();setPlayIcon();
   if(P.idx>=0)drawStep(P.idx);else drawIdle();
 
-  return ()=>{off();motor.toneStop();if(drums)drums.destroy();document.removeEventListener('keydown',onKey);window.removeEventListener('resize',onResize);};
+  return ()=>{off();motor.toneStop();if(drums)drums.destroy();document.removeEventListener('keydown',onKey);document.removeEventListener('pointerdown',volOut);window.removeEventListener('resize',onResize);};
 }

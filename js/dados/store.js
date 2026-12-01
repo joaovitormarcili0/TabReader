@@ -10,7 +10,7 @@
    settings:       preferências (tema, timbre, som...) */
 const KEY='tabreader.v1';
 const DEFAULT_SETTINGS={theme:'auto',timbre:'sd1',sd1:'Drive-III',baixo:'limpo',sound:true,metro:false,countIn:true,
-  rest:1,spacing:'prop',range:'fit',ghost:true,loop:true};
+  rest:1,spacing:'prop',range:'fit',ghost:true,loop:true,vol:{count:70,metro:70,som:70}};
 let data=blank(),saveT=0;
 let remote=null,uid=null;                         // nuvem: adaptador (js/nuvem.js) e usuário
 const dirty={items:new Set(),removed:new Set(),meta:false};

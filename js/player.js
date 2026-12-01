@@ -83,7 +83,7 @@ function metroTick(){
     const at=mAt+(mNext-mPos)/ups();
     if(at-ac.currentTime>=METRO_AHEAD)break;
     const counting=S.countIn&&mNext<g0-1e-6;     // a contagem clica mesmo com o metrônomo desligado
-    if(S.metro||counting){const k=Math.round((mNext-g0)/P.cpb);motor.metroClick(Math.max(at,ac.currentTime),((k%BEATS)+BEATS)%BEATS===0);}
+    if(S.metro||counting){const k=Math.round((mNext-g0)/P.cpb);motor.metroClick(Math.max(at,ac.currentTime),((k%BEATS)+BEATS)%BEATS===0,counting);}
     mNext+=P.cpb;
   }
 }
