@@ -16,6 +16,7 @@ import * as nova from './telas/nova.js';
 import * as sala from './telas/sala.js';
 import * as palco from './telas/palco.js';
 import * as exercicios from './telas/exercicios.js';
+import * as afinar from './telas/afinar.js';
 
 const LOCAL_FLAG='tabreader.modoLocal';
 const auth={status:'loading',user:null};          // loading · out · in · local
@@ -27,10 +28,11 @@ motor.configure({onError:msg=>toast(msg)});
 
 const view=$('#view');
 let cleanup=null;
-const TITLES={chegada:'TabReader',entrar:'Entrar · TabReader',tabs:'Minhas tabs · TabReader',nova:'Nova tab · TabReader',exercicios:'Exercícios · TabReader'};
+const TITLES={chegada:'TabReader',entrar:'Entrar · TabReader',tabs:'Minhas tabs · TabReader',nova:'Nova tab · TabReader',exercicios:'Exercícios · TabReader',afinar:'Afinar · TabReader'};
 
 function drawNav(){
   document.body.dataset.auth=authed()?'in':auth.status;
+  $('.nav .logo').setAttribute('href',authed()?'#/tabs':'#/');   // a "home" de quem entrou é Minhas tabs
   const acct=$('#acct');
   if(!authed()){acct.hidden=true;return;}
   acct.hidden=false;
@@ -56,6 +58,7 @@ function route(){
   else if(path==='tabs'){name='tabs';screen=biblioteca;}
   else if(path==='nova'){name='nova';screen=nova;}
   else if(path==='exercicios'){name='exercicios';screen=exercicios;}
+  else if(path==='afinar'){name='afinar';screen=afinar;}
   else if(h.startsWith('palco/')){name='palco';screen=palco;arg=h.slice(6);}
   else if(h.startsWith('tocar/')||h.startsWith('exercicio?')){name='sala';screen=sala;arg=h;}
   const inSession=name==='sala'||name==='palco';

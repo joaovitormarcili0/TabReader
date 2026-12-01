@@ -4,7 +4,7 @@ import {presetsFor,presetOf,tuningName,standardOf,noteOf,noteOct} from '../core/
 import * as motor from '../audio/motor.js';
 
 /* Editor: menu de afinações prontas, cada corda com − e + (da grave para a aguda) e capotraste.
-   st: {inst, tuning (MIDI, de cima para baixo), capo, src, forced} — onChange() a cada mudança. */
+   st: {inst, tuning (MIDI, de cima para baixo), capo (null = sem capotraste), src, forced} — onChange() a cada mudança. */
 export function tuningEditor(box,st,onChange){
   let pv=0;
   const preview=m=>{motor.toneStart(m);clearTimeout(pv);pv=setTimeout(motor.toneStop,700);};
@@ -19,8 +19,8 @@ export function tuningEditor(box,st,onChange){
       <div class="strs" role="group" aria-label="Cordas, da mais grave para a mais aguda">${order.map(i=>`<div class="str${t[i]!==std[i]?' chg':''}">
         <button type="button" data-i="${i}" data-d="1" aria-label="Subir a ${i+1}ª corda meio tom">+</button><b>${noteOf(t[i])}</b><small>${i+1}ª</small>
         <button type="button" data-i="${i}" data-d="-1" aria-label="Descer a ${i+1}ª corda meio tom">−</button></div>`).join('')}</div>
-      <div class="tun-capo"><span class="label">Capotraste</span><button type="button" class="icon-btn" data-c="-1" aria-label="Capotraste uma casa abaixo">−</button>
-        <b>${st.capo?'casa '+st.capo:'sem'}</b><button type="button" class="icon-btn" data-c="1" aria-label="Capotraste uma casa acima">+</button></div>`;
+      ${st.capo==null?'':`<div class="tun-capo"><span class="label">Capotraste</span><button type="button" class="icon-btn" data-c="-1" aria-label="Capotraste uma casa abaixo">−</button>
+        <b>${st.capo?'casa '+st.capo:'sem'}</b><button type="button" class="icon-btn" data-c="1" aria-label="Capotraste uma casa acima">+</button></div>`}`;
     box.querySelector('#tunSel').onchange=e=>{const x=presetsFor(st.inst,n).find(q=>q.id===e.target.value);if(x){st.tuning=x.t.slice();st.forced=true;draw();onChange();}};
     box.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{
       const i=+b.dataset.i,v=st.tuning[i]+ +b.dataset.d;if(Math.abs(v-std[i])>7)return;

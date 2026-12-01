@@ -70,7 +70,9 @@ Um app só; o que muda é a **vista do instrumento**. Biblioteca, sala de práti
 - **Nova tab**: a prévia mostra a afinação, de onde veio e o que muda ("6ª corda E → D", "todas as cordas meio tom abaixo"), com o editor.
 - **Sala**: etiqueta (`TAB · DROP D · CAPO 2`), faixa com a afinação e "Afinar agora", botões **Afinar** e **Ajuste de afinação** (só tabs) além de Ajustes. No braço, cordas alteradas com o nome forte e sublinhado (sem vermelho) e barra "CAPO"; a nota diz "casa 0 (casa 2 no braço)".
 - **Afinar**: cada corda com a nota de referência (`motor.toneStart/toneStop`), que **soa até parar** no mesmo botão ou fechar a janela (✕, Esc ou sair da sala); toca mesmo com "Som" desligado.
+- **Tela Afinar** (`#/afinar`, `js/telas/afinar.js`; menu: Minhas tabs · Exercícios · Afinar): guitarra/violão, baixo 4 ou 5 cordas; afinação pronta ou personalizada; cada corda é um botão grande que soa até parar. A escolha fica nas preferências (`afinador`).
 - Exercícios continuam na afinação padrão.
+- O logo leva a Minhas tabs (a "home" de quem entrou); sem login, à chegada.
 
 ## Fluxo do usuário
 
