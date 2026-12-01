@@ -7,6 +7,7 @@ A documentação completa (ideação, decisões, arquitetura, roadmap) está em 
 ## Regras
 - Um arquivo só, sem dependências externas, até passar de ~800 linhas.
 - O parser fica entre `//#PARSER-START` e `//#PARSER-END` e deve continuar testável no Node (sem DOM).
+- Exercícios geram tab ASCII e reaproveitam o leitor; o gerador deve continuar sem DOM. Ao mexer nele, rode o teste exaustivo (todas as combinações; notas na escala, casas 0–22, o parser relê igual, espaçamento regular).
 - Caixa dos timbres com amp: IR Vox AC30 2x12 Greenback embutida em base64 (`CAB_IR_B64`), do pacote "Presets PM" de Diego Soares (`C:\Users\jvmar\Downloads\Presets PM. Diego A Soares\Presets PM\`). Confirmar a licença antes de publicar. Timbres Vox (`VOX`) aproximam os presets `.prst` do Pocket Master; formato decodificado na doc. Ao mudar um timbre, recalibre `out` para RMS ~0,1 na tab de exemplo.
 - NAM: timbre "Boss SD-1 (captura NAM)" usa capturas do pedal (zip em `Captura NAM/`, fora do git; pesos do submodelo leve embutidos em `SD1_MODES`). Motor em `namEngine()` (formatos 0.5 e 0.7, sem gate/FiLM/grupos/head1x1), validado contra `neural-amp-modeler` 0.13 (erro ~7e-7). Roda em AudioWorklet só em contexto seguro (file://, localhost, https); senão cai para `ScriptProcessorNode`. Qualquer falha deve cair no drive provisório, nunca deixar o app mudo.
 - O áudio fica entre `//#AUDIO-START` e `//#AUDIO-END` (corda física Karplus-Strong estendido com palhetada triangular, dois planos de vibração e captador; cadeia por timbre). Ele só depende de `ac`, `S`, `steps`, `upS` e `TUNING`, o que permite testá-lo isolado.
@@ -30,6 +31,8 @@ Passo: { gcol, notes[], t }   // t em unidades de coluna; layout() calcula
 | `render(i)` | Camada dinâmica do passo `i` e painel de texto |
 | `goTo(i)`, `updateUI()` | Navegação manual, barra de posição e contador |
 | `play()`, `pause()`, `frame()` | Reprodução com `requestAnimationFrame`; toca só os passos `secA()..secB()` e repete entre `loopStart()` (contagem) e `loopEnd()` (respiro) |
+| `makeExercise()` e `ex*` (bloco `//#EXERCISE-START…END`, testável no Node) | Gerador de exercícios: escala + posição + padrão + ritmo → tab ASCII; `load(text, ex)` carrega com contexto `EX` |
+| `noteLabel()`, `detectKey()` | Casa / grau / nome dentro das notas; tom provável de uma tab |
 | `findPhrases()`, `measureOf()` | Frases automáticas (no bloco do parser; `parseTab` devolve também `bars` e `staveStarts`) |
 | `setSection()`, `renderPhrases()`, `renderCount()` | Trecho de estudo (`sec = {a,b,name,pa,pb}` ou `null` = solo inteiro): 1 clique = 1 frase; com 1 frase selecionada, outro clique = intervalo |
 | `metroReset()`, `metroWrap()`, `metroTick()`, `metroClick()` | Metrônomo: cliques agendados no relógio do áudio a partir de uma âncora; refaça a âncora (`metroReset`) sempre que `pos`, BPM ou `cpb` mudarem fora do fluxo normal |
