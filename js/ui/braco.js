@@ -115,7 +115,7 @@ export function createNeck(svg){
   /* Contagem: anel onde a mão vai entrar. */
   function renderCount(notes){
     if(!G)return;const g=G.dyn;g.innerHTML='';
-    notes.forEach(n=>el('circle',{cx:G.xF(G.cl(n.fret)),cy:G.yS(n.string),r:G.r+7,class:'n-next'},g));
+    notes.forEach(n=>el('circle',{cx:G.xF(G.cl(n.fret)),cy:G.yS(n.string),r:G.r+7,class:'n-next count'},g));
   }
   function clear(){if(G)G.dyn.innerHTML='';}
   return {build,render,renderCount,clear,label};

@@ -130,7 +130,7 @@ Referência visual completa: `prototipos/design-system.html` (abre com a chave C
 ## O braço (`js/ui/braco.js`)
 
 - Camada estática em `build()`: fundo, cordas (engrossam no grave), trastes, números das casas e notas "fantasma" do trecho; nos exercícios, também a escala inteira em volta (tracejada).
-- Camada dinâmica em `render(i)`: nota atual (círculo cheio, maior, anel vermelho), próxima (anel tracejado; na última nota de um trecho em loop, aponta para a primeira), rastro das 3 anteriores do trecho, ligação pontilhada, linha de ligado/slide com H, P, ↗, ↘, seta de bend com o valor (½, 1, 1½, 2) e vibrato.
+- Camada dinâmica em `render(i)`: nota atual (círculo cheio, maior, anel vermelho), próxima (anel tracejado fino e esmaecido, para não competir com a atual; forte só na contagem; na última nota de um trecho em loop, aponta para a primeira), rastro das 3 anteriores do trecho, ligação pontilhada, linha de ligado/slide com H, P, ↗, ↘, seta de bend com o valor (½, 1, 1½, 2) e vibrato.
 - Dentro da nota: **casa**, **grau** ou **nome** (Ajustes). Tônica em vermelho quando o tom é conhecido (exercícios, ou graus ligados numa tab).
 - Cores só por classes CSS (`.nk-*`, `.n-*`), então o braço segue o tema sem redesenhar.
 - Janela: ajustada às notas do trecho (com 3 casas de folga nos exercícios) ou braço completo.

@@ -20,7 +20,8 @@
 .n-scale text{fill:var(--neck-label);font-weight:500}
 .n-trail{fill:var(--note-trail)}
 .n-link{stroke:var(--note-ink);stroke-width:2;stroke-dasharray:2 6;stroke-linecap:round;opacity:.7}
-.n-next{fill:none;stroke:var(--note-ink);stroke-width:2.5;stroke-dasharray:6 5}
+.n-next{fill:none;stroke:var(--neck-label);stroke-width:1.5;stroke-dasharray:4 5;opacity:.5}   /* próxima: pista discreta */
+.n-next.count{stroke:var(--note-ink);stroke-width:2.5;stroke-dasharray:6 5;opacity:1}   /* contagem: onde a mão entra */
 .n-curring{fill:none;stroke:var(--accent);stroke-width:3}
 .n-cur{fill:var(--cur-bg)}
 .n-curtxt{fill:var(--cur-ink);font-weight:700!important}
