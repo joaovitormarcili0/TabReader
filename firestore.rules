@@ -1,0 +1,35 @@
+rules_version = '2';
+// TabReader · regras de segurança do Cloud Firestore
+// Cada pessoa só lê e escreve os próprios dados: usuarios/{seu uid} e as tabs dentro dele.
+// Ninguém lê a pasta de outra pessoa; tabs nunca ficam públicas.
+// Como publicar estas regras: docs/firebase.md, etapa 6.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function dono(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Preferências, progresso dos exercícios e rotina do dia
+    match /usuarios/{uid} {
+      allow read, delete: if dono(uid);
+      allow create, update: if dono(uid) && request.resource.data.size() < 50;
+
+      // Uma tab por documento (nome, texto, progresso)
+      match /tabs/{tabId} {
+        allow read, delete: if dono(uid);
+        allow create, update: if dono(uid)
+          && request.resource.data.id == tabId
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 120
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 200000;
+      }
+    }
+
+    // Qualquer outro caminho: negado
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

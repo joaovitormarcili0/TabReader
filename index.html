@@ -31,7 +31,12 @@
     </nav>
     <div class="acts">
       <button class="icon-btn" id="themeBtn" type="button">◐</button>
-      <a class="btn solid" href="#/nova">+ <span class="btn-label">Nova tab</span></a>
+      <a class="btn solid only-in" href="#/nova">+ <span class="btn-label">Nova tab</span></a>
+      <a class="btn solid only-out" href="#/entrar">Entrar</a>
+      <details class="menu acct" id="acct" hidden>
+        <summary aria-label="Sua conta"><span id="acctIni">?</span></summary>
+        <div class="pop"><p class="who" id="acctWho"></p><button type="button" data-act="sair">Sair</button></div>
+      </details>
     </div>
   </div>
 </header>

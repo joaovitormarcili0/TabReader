@@ -2,8 +2,11 @@
 import {esc,ago} from '../ui/dom.js';
 import * as store from '../dados/store.js';
 
-export function render(view){
-  const last=store.lastOpened();
+export function render(view,arg,{authed}={}){
+  const last=authed?store.lastOpened():null;
+  const ctas=authed
+    ?'<a class="btn primary big" href="#/nova">Abrir uma tab →</a><a class="btn big" href="#/exercicios">Praticar escalas</a>'
+    :'<a class="btn primary big" href="#/entrar?criar">Criar conta grátis →</a><a class="btn big" href="#/entrar">Entrar</a>';
   view.innerHTML=`
   <div class="wrap page land">
     <section class="hero">
@@ -11,7 +14,7 @@ export function render(view){
         <p class="kicker">Leitor de tablatura animado</p>
         <h1 class="display-xl">Cole uma tablatura.<br>Veja e ouça <em>corda por corda.</em></h1>
         <p class="lead">O TabReader transforma tab em ASCII num braço que toca: frase por frase, no seu tempo, com som de pedal real.</p>
-        <div class="row"><a class="btn primary big" href="#/nova">Abrir uma tab →</a><a class="btn big" href="#/exercicios">Praticar escalas</a></div>
+        <div class="row">${ctas}</div>
       </div>
       <svg class="hero-art" viewBox="0 0 360 330" aria-hidden="true">
         <circle cx="232" cy="112" r="96" style="fill:var(--text)"/>

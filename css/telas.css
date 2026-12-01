@@ -221,3 +221,36 @@ body[data-route="palco"]{overflow:hidden}
   .goals{grid-template-columns:1fr;border-left:0}.goal{border-right:0;padding:0 0 var(--s5)}
   .builder{grid-template-columns:1fr}
 }
+
+/* ---------- entrar / criar conta ---------- */
+body[data-auth="out"] .nav .links,body[data-auth="out"] .only-in,body[data-auth="loading"] .only-in,body[data-auth="loading"] .only-out,body[data-auth="in"] .only-out{display:none}
+.auth{display:grid;grid-template-columns:minmax(0,460px) 1fr;gap:var(--s8);align-items:start}
+.auth-card{display:flex;flex-direction:column;gap:var(--s4)}
+.auth-card h1{margin:var(--s2) 0 var(--s2)}
+.auth-tabs{margin-bottom:var(--s2)}
+.auth-card form{display:flex;flex-direction:column;gap:var(--s4)}
+.auth-card .input{width:100%}
+.pw{display:flex;align-items:stretch;gap:0}
+.pw .input{flex:1;min-width:0;border-right:0}
+.pw .btn{border:var(--stroke) solid var(--line-strong);text-decoration:none;font-weight:500;min-width:88px;padding:0 var(--s3)}
+.form-msg{min-height:1.4em;font-size:14px}
+.form-msg.err{color:var(--accent-text)}
+.form-msg.ok{color:var(--text-2)}
+.or{display:flex;align-items:center;gap:var(--s3);color:var(--text-3);font:600 11px var(--font-mono);letter-spacing:.12em;text-transform:uppercase}
+.or::before,.or::after{content:'';flex:1;height:1px;background:var(--line)}
+.g-mark{width:24px;height:24px;border-radius:50%;border:2px solid currentColor;display:grid;place-items:center;font:700 13px var(--font-ui)}
+.auth-note{margin-top:var(--s2)}
+.notice{border-left:4px solid var(--yellow);background:var(--surface);padding:var(--s3) var(--s4);font-size:14px;line-height:1.5}
+.notice code{font:400 12.5px var(--font-mono)}
+.notice.migrate{display:flex;align-items:center;justify-content:space-between;gap:var(--s4);flex-wrap:wrap;margin-top:var(--s5)}
+.auth-art svg{width:100%;max-width:360px}
+.perks{list-style:none;margin-top:var(--s5);display:flex;flex-direction:column;gap:var(--s3);max-width:420px;border-top:var(--stroke) solid var(--line-strong);padding-top:var(--s4)}
+.perks li{font-size:15px;line-height:1.5;color:var(--text-2)}
+.perks b{color:var(--text);font-weight:600}
+@media (max-width:820px){.auth{grid-template-columns:1fr;gap:var(--s5)}.auth-art{display:none}}
+
+/* menu da conta */
+details.acct summary{width:44px;height:44px;border-radius:50%;background:var(--text);color:var(--bg);font:600 14px var(--font-display);display:grid;place-items:center}
+details.acct .pop{min-width:220px}
+details.acct .who{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--text-2)}
+details.acct .who b{color:var(--text);font:600 14px var(--font-ui)}

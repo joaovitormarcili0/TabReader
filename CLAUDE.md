@@ -13,6 +13,7 @@ Documentação: `Leitor de Tablatura — documentação ponta a ponta.md` (v2). 
 - NAM: AudioWorklet só em contexto seguro (https, localhost); senão ScriptProcessor; qualquer falha cai no drive provisório, nunca deixa o app mudo.
 - Alvos de toque ≥ 44 px; foco visível; `aria-pressed` em escolhas; respeitar "reduzir movimento".
 - Não commitar tablaturas protegidas (use `tabs-locais/`, fora do git). Capturas originais em `Captura NAM/` e o logo original em `Logo/` ficam fora do git.
+- **Login obrigatório** (Firebase Auth: e-mail/senha + Google). Sem login só abrem `#/` e `#/entrar`. Dados na conta: Firestore `usuarios/{uid}` e `usuarios/{uid}/tabs/{id}`, protegidos por `firestore.rules` (cada um só o seu). Configuração em `js/firebase-config.js` (`null` = aviso + "modo local de desenvolvimento"). Guia para o usuário: `docs/firebase.md`. O SDK (10.12.2, `gstatic.com`) é a única dependência externa. Mudou campos de uma tab? Ajuste as regras se for preciso.
 - **Publicação**: o site (GitHub Pages, branch `main`) só muda quando o usuário pedir. O trabalho do revamp está na branch `revamp`.
 
 ## Mapa do código
@@ -26,14 +27,16 @@ Documentação: `Leitor de Tablatura — documentação ponta a ponta.md` (v2). 
 | `js/core/teoria.js` | Afinação, nomes, grau, tom provável (`detectKey`) |
 | `js/audio/motor.js` | Corda física, timbres, vozes, metrônomo (`configure`, `ensureAudio`, `pluckStep`, `changeTimbre`) |
 | `js/audio/nam.js` | Leitura do .nam e motor da rede (worklet e thread principal) |
-| `js/dados/store.js` | Biblioteca, progresso, rotina e preferências em `localStorage` (`tabreader.v1`) |
+| `js/dados/store.js` | Biblioteca, progresso, rotina e preferências: na conta (`attachCloud`, grava só o que mudou) ou em `localStorage` (`tabreader.v1`); migração das tabs do navegador |
+| `js/nuvem.js`, `js/firebase-config.js` | Firebase: login, erros em português, adaptador do Firestore |
+| `js/telas/entrar.js` | Entrar / criar conta / Google / esqueci a senha |
 | `js/dados/rotinas.js` | Rotinas do dia e exercícios por objetivo |
 | `js/ui/braco.js`, `js/ui/dom.js` | Braço em SVG; utilitários (segmentado, alça, toast, formas) |
 | `js/telas/*.js` | Uma tela por arquivo: `render(view, arg)` devolve a limpeza |
 
 ## Como rodar e testar (Windows)
 - Servidor: `.claude/launch.json` ("tabreader", porta 8765) ou `npm run serve`; abrir `http://localhost:8765/`. Módulos ES não abrem por `file://`.
-- Testes: `npm test` (parser, frases, tom, gerador exaustivo, NAM contra `tests/fixtures/nam-sd1.json`).
+- Testes: `npm test` (parser, frases, tom, gerador exaustivo, NAM contra `tests/fixtures/nam-sd1.json`, armazenamento na conta com nuvem falsa).
 - Navegador do app: o Python serve com cache; depois de editar CSS/JS, force com `fetch(arquivo,{cache:'reload'})` antes de recarregar.
 - Áudio sem ouvir: importe `js/audio/motor.js?i=N` (instância nova), `configure({settings, steps, ups, makeContext: () => Proxy de OfflineAudioContext com currentTime controlado, AudioWorkletNode: shim que cria no contexto offline real})`, `await namLoad()`, chame `pluckStep` e analise o buffer. Fixe `Math.random` com semente para comparar versões.
 - Validar a rede NAM contra a biblioteca oficial: venv com `torch` (CPU) + `neural-amp-modeler` (`init_from_nam`).

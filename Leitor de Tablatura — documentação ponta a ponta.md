@@ -31,14 +31,29 @@ O TabReader lê uma tablatura de guitarra em ASCII e mostra cada nota acendendo 
 
 Decisões do usuário que guiaram o revamp: módulos sem build; braço só minimalista; só SD-1 e limpa; manter tudo local até aprovar; publicar só quando pedir.
 
+## Contas e nuvem (Firebase)
+
+Decisões do usuário (30/11/2026): **login obrigatório**, com **e-mail/senha e Google**; as tabs ficam salvas **na conta**, privadas.
+
+- **Firebase Authentication**: criar conta (nome opcional, e-mail, senha de 6+ caracteres), entrar, "esqueci minha senha" (e-mail no idioma do aparelho) e "Entrar com Google" (janela; se bloqueada, redirecionamento). Mensagens de erro traduzidas (`nuvem.errorText`).
+- **Cloud Firestore**: `usuarios/{uid}` guarda preferências, progresso dos exercícios e rotina; `usuarios/{uid}/tabs/{id}` guarda cada tab (nome, texto, progresso). Cache offline ligado: funciona sem internet e sincroniza depois.
+- **Regras** (`firestore.rules`): cada pessoa só lê e escreve a própria pasta; tabs nunca ficam públicas; nome até 120 caracteres e texto até 200 mil; qualquer outro caminho é negado.
+- **Gravação**: só o que mudou, agrupado (~0,8 s); falhou, tenta de novo na próxima gravação; grava também ao sair da página.
+- **Tabs de antes da conta**: se o navegador tinha tabs salvas localmente, Minhas tabs oferece "Levar para a minha conta" (uma vez por conta).
+- **Rotas**: sem login só abrem a chegada (`#/`) e `#/entrar`; o resto leva a `#/entrar?volta=...` e volta depois. A navegação mostra "Entrar" ou as iniciais com o menu da conta (nome, e-mail, Sair).
+- **Configuração**: `js/firebase-config.js` (hoje `null`). Enquanto for `null`, a tela de login mostra o aviso e o botão **"Continuar no modo local"** (dados só neste navegador), para desenvolver e testar.
+- **Passo a passo para criar o projeto**: [docs/firebase.md](docs/firebase.md).
+- O SDK do Firebase (10.12.2) vem do CDN do Google (`gstatic.com`), carregado só quando há configuração. É a única dependência externa do app.
+
 ## Fluxo do usuário
 
-1. **Chegada (`#/`)**: promessa ("Cole uma tablatura. Veja e ouça corda por corda."), duas ações (Abrir uma tab · Praticar escalas), "como funciona" em 3 passos e, se houver, "Continuar de onde parou".
-2. **Nova tab (`#/nova`)**: colar, abrir .txt ou usar o exemplo. A prévia mostra trechos de 6 linhas, notas, frases, tom provável, barras de compasso e **linhas parecidas com tab que não foram entendidas**. O nome é sugerido pela primeira linha de texto (ou pelo nome do arquivo). "Salvar e abrir" (ou Ctrl+Enter).
-3. **Minhas tabs (`#/tabs`)**: "Continuar de onde parou", filtros (Todas, Em andamento, Dominadas, Novas), busca, ordenação (Recentes, Nome, Progresso) e lista com capa geométrica, progresso por frase, estado, melhor tempo e quando foi aberta; menu ⋯ com Renomear e Excluir.
-4. **Sala de prática (`#/tocar/<id>`, `#/exercicio?...`)**: ouvir, praticar por frases e ir ao Palco.
-5. **Exercícios (`#/exercicios`)**: rotina do dia, por objetivo, monte o seu.
-6. **Palco (`#/palco/...`)**: tocar junto com o celular na estante.
+1. **Chegada (`#/`)** — pública: sem login mostra "Criar conta grátis" e "Entrar"; com login, promessa ("Cole uma tablatura. Veja e ouça corda por corda."), duas ações (Abrir uma tab · Praticar escalas), "como funciona" em 3 passos e, se houver, "Continuar de onde parou".
+2. **Entrar (`#/entrar`)**: abas Entrar / Criar conta, Google, esqueci minha senha.
+3. **Nova tab (`#/nova`)**: colar, abrir .txt ou usar o exemplo. A prévia mostra trechos de 6 linhas, notas, frases, tom provável, barras de compasso e **linhas parecidas com tab que não foram entendidas**. O nome é sugerido pela primeira linha de texto (ou pelo nome do arquivo). "Salvar e abrir" (ou Ctrl+Enter).
+4. **Minhas tabs (`#/tabs`)**: "Continuar de onde parou", filtros (Todas, Em andamento, Dominadas, Novas), busca, ordenação (Recentes, Nome, Progresso) e lista com capa geométrica, progresso por frase, estado, melhor tempo e quando foi aberta; menu ⋯ com Renomear e Excluir.
+5. **Sala de prática (`#/tocar/<id>`, `#/exercicio?...`)**: ouvir, praticar por frases e ir ao Palco.
+6. **Exercícios (`#/exercicios`)**: rotina do dia, por objetivo, monte o seu.
+7. **Palco (`#/palco/...`)**: tocar junto com o celular na estante.
 
 ## Arquitetura
 
@@ -46,7 +61,9 @@ Decisões do usuário que guiaram o revamp: módulos sem build; braço só minim
 index.html                 ← casca do app (navegação + <main id="view">), rotas por #
 leitor-tab.html            ← redireciona o endereço antigo (v1) para o index.html
 css/  tokens.css  base.css  componentes.css  telas.css
-js/   main.js              ← rotas, navegação, tema, inicialização
+js/   main.js              ← login obrigatório, rotas, navegação, menu da conta, tema
+      nuvem.js             ← Firebase: login e adaptador do Firestore
+      firebase-config.js   ← configuração do app web do Firebase (null = modo local)
       sessao.js            ← o que está aberto (tab ou exercício), tempo-alvo, velocidade, progresso
       player.js            ← reprodução: tempo, trechos, loop, contagem, respiro, metrônomo (sem DOM)
       tema.js              ← claro / escuro / automático
@@ -54,9 +71,11 @@ js/   main.js              ← rotas, navegação, tema, inicialização
       audio/ motor.js (corda física, timbres, metrônomo) · nam.js (rede neural do pedal)
       dados/ store.js (biblioteca e preferências) · rotinas.js · demo.js · sd1.js · ir-ac30.js
       ui/    dom.js (utilitários) · braco.js (braço em SVG)
-      telas/ chegada.js · biblioteca.js · nova.js · sala.js · palco.js · exercicios.js
+      telas/ chegada.js · entrar.js · biblioteca.js · nova.js · sala.js · palco.js · exercicios.js
 assets/ logo.webp · icone.svg · fontes/ (Jost, Inter, JetBrains Mono — SIL OFL)
-tests/  parser · gerador · nam (+ fixtures/nam-sd1.json)
+tests/  parser · gerador · nam (+ fixtures/nam-sd1.json) · store (nuvem falsa)
+firestore.rules            ← regras de segurança do Firestore
+docs/firebase.md           ← passo a passo do Firebase
 prototipos/                ← referências de design (HTML estático)
 docs/historico-v1.md       ← documentação da v1 e da evolução até ela
 ```
@@ -125,14 +144,14 @@ Celular deitado: braço grande; BPM grande com − / + (5%); pausar de 96 px; bo
 
 ## Dados (`js/dados/store.js`)
 
-Tudo em `localStorage` (`tabreader.v1`), só neste navegador:
+Depois do login, tudo na **conta** (Firestore, ver "Contas e nuvem"); no modo local de desenvolvimento, em `localStorage` (`tabreader.v1`). Mesmo modelo nos dois:
 
 - `items`: tabs (`id, title, text, key, notes, phrases, createdAt, openedAt, practicedAt, done[], best, target, speed, sec`). Estado: Nova (nunca praticada), Em andamento, Dominada (todas as frases).
 - `ex`: progresso dos exercícios por assinatura (`raiz-escala-posição-padrão-ritmo`).
 - `routine`: rotina do dia (data, passos feitos, sequência).
 - `settings`: tema, timbre, modo do SD-1, som, metrônomo, contagem, respiro, loop, espaçamento, braço, notas do trecho.
 - Migração: a "última tab" da v1 (`lastTab`) vira um item "Última tab (versão anterior)".
-- Limite: o progresso fica preso ao aparelho; sincronizar exigiria servidor.
+- Na conta, as tabs e o progresso aparecem em qualquer aparelho.
 
 ## Acessibilidade
 
@@ -147,11 +166,14 @@ Botões e alvos com 44 px ou mais (96 px no Palco); contorno de foco visível; "
 | Rede NAM vs biblioteca oficial `neural-amp-modeler` 0.13 (Drive III e Boost I) | `tests/nam.test.mjs` + `tests/fixtures/nam-sd1.json` | diferença < 1e-5 |
 | Som da v2 vs v1 (render offline, mesma semente) | navegador, `localhost` | < 1e-5 |
 | Fluxo completo no navegador: nova tab → sala → tocar → frase → dominada → ajustes → palco → biblioteca; rotina; objetivo com progressivo (60 → 65 → 70%); monte o seu | navegador do app, `localhost` | sem erros |
+| Armazenamento na conta com nuvem falsa: carregar, gravar só o que mudou, excluir, tentar de novo após falha, migrar tabs do navegador uma vez | `tests/store.test.mjs` | ok |
+| Login sem Firebase: chegada pública, rota protegida → login, abas, validação, mostrar senha, modo local, menu da conta, sair | navegador do app | sem erros |
 | Celular 375 px (todas as telas) e Palco 844×390 | navegador do app | sem rolagem lateral; textos do braço ≥ 10 px |
-| Não testado | — | iPhone/Safari real (áudio NAM, Wake Lock, tela cheia), Android real, leitor de tela |
+| Não testado | — | login real no Firebase (aguarda a configuração do projeto), iPhone/Safari real (áudio NAM, Wake Lock, tela cheia), Android real, leitor de tela |
 
 ## Pendências e próximos passos
 
+0. **Criar o projeto no Firebase** (usuário, seguindo `docs/firebase.md`) e colar a configuração em `js/firebase-config.js`; depois testar criar conta, entrar, Google, esqueci a senha, salvar e abrir em outro aparelho.
 1. **Testar em celular real** (Android e iPhone): som do SD-1, tela acesa, tela cheia e desempenho.
 2. **Publicar a v2** (juntar `revamp` na `main`) — **só quando o usuário pedir**. O GitHub Pages guarda arquivos em cache por ~10 min; logo após publicar, um recarregamento pode misturar versões.
 3. Exercícios: bends até a nota, desafio do minuto, digitação (dedos), bordão da tônica.

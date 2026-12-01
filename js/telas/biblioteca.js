@@ -26,12 +26,17 @@ export function render(view){
         <select class="select" id="sort"><option value="recent">Recentes</option><option value="name">Nome</option><option value="progress">Progresso</option></select>
       </div>
     </div>
+    <div id="migrate"></div>
     <div id="resume"></div>
     <div class="tabs" role="group" aria-label="Filtrar" id="filters"></div>
     <div id="list"></div>
   </div>`;
   $('#sort',view).value=sort;
   const draw=()=>{
+    const pending=store.localOnly();               // tabs salvas só neste navegador (antes de ter conta)
+    $('#migrate',view).innerHTML=pending.length?`<div class="notice migrate" role="note">
+      <span><b>${pending.length} ${pending.length===1?'tab salva':'tabs salvas'} só neste navegador.</b> Leve para a sua conta para ter em qualquer aparelho.</span>
+      <span class="row"><button class="btn primary" type="button" data-mig="sim">Levar para a minha conta</button><button class="btn ghost" type="button" data-mig="nao">Agora não</button></span></div>`:'';
     const items=store.items();
     const c={all:items.length,and:0,dom:0,nov:0};items.forEach(it=>c[store.statusOf(it)]++);
     $('#summary',view).textContent=items.length?`${items.length} ${items.length===1?'tab':'tabs'} · ${c.and} em andamento · ${c.dom} ${c.dom===1?'dominada':'dominadas'}`:'Nenhuma tab ainda';
@@ -63,6 +68,12 @@ export function render(view){
             <button type="button" data-act="ren" data-id="${it.id}">Renomear</button><button type="button" class="danger" data-act="del" data-id="${it.id}">Excluir</button></div></details>
         </div>`;}).join('');
   };
+  $('#migrate',view).addEventListener('click',e=>{
+    const b=e.target.closest('[data-mig]');if(!b)return;
+    if(b.dataset.mig==='sim'){const n=store.migrateLocal();toast(n+(n===1?' tab levada':' tabs levadas')+' para a sua conta');}
+    else store.dismissLocal();
+    draw();
+  });
   $('#filters',view).addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;draw();}});
   $('#q',view).addEventListener('input',e=>{query=e.target.value;draw();});
   $('#sort',view).addEventListener('change',e=>{sort=e.target.value;draw();});
