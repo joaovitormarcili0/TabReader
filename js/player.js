@@ -17,6 +17,11 @@ export function configure(settings){S=settings;motor.configure({settings,steps:(
 
 /* ---------- tempo ---------- */
 function layout(){
+  if(P.exact){                                    // bateria: ritmo exato da tab, pausas inclusive
+    P.steps.forEach(st=>{st.t=st.gcol;});
+    P.endT=Math.max(P.len||0,Math.ceil(((P.steps.at(-1)?.t||0)+1)/P.cpb-1e-9)*P.cpb);
+    return;
+  }
   let t=0;
   P.steps.forEach((st,i)=>{
     if(i>0)t+=S.spacing==='uni'?P.cpb/2:Math.min(Math.max(st.gcol-P.steps[i-1].gcol,1),16);
@@ -24,9 +29,10 @@ function layout(){
   });
   P.endT=Math.ceil((t+P.cpb)/P.cpb-1e-9)*P.cpb;   // fecha num tempo inteiro: a repetição cai no compasso
 }
-export function load({steps,bars,phrases},{bpm=90,cpb=4}={}){
-  pause();motor.stopAll();
-  Object.assign(P,{steps,bars,phrases,sec:null,idx:-1,pos:0,lastPlucked:-1,bpm,cpb,shownCount:null});
+/* exact/len: ritmo exato (bateria) e duração total em colunas · inst/tuning: o que o motor toca */
+export function load({steps,bars,phrases,exact=false,len=0,inst='guitarra',tuning=null},{bpm=90,cpb=4}={}){
+  pause();motor.stopAll();motor.setInstrument(inst,tuning);
+  Object.assign(P,{steps,bars,phrases,exact,len,inst,sec:null,idx:-1,pos:0,lastPlucked:-1,bpm,cpb,shownCount:null});
   layout();emit('load');
 }
 export function relayout(){layout();if(P.idx>=0)P.pos=P.steps[P.idx].t;metroReset();}
@@ -36,10 +42,19 @@ export function setCpb(v){P.cpb=v;relayout();}
 /* ---------- trecho (frase ou intervalo de frases) ---------- */
 export const secA=()=>P.sec?P.sec.a:0;
 export const secB=()=>P.sec?P.sec.b:P.steps.length-1;
-export function secStartT(){return P.steps.length?P.steps[secA()].t:0;}
+export function secStartT(){
+  if(!P.steps.length)return 0;
+  const t=P.steps[secA()].t;
+  if(!P.exact)return t;
+  let s=0;for(const b of P.bars)if(b<t)s=Math.ceil(b);   // bateria: começa no início do compasso
+  return P.sec?s:0;
+}
 function secEndT(){                              // fim do trecho, fechado num tempo inteiro
   const b=secB(),s=secStartT();
-  const raw=P.sec&&b+1<P.steps.length?P.steps[b+1].t:P.endT;
+  let raw=P.sec&&b+1<P.steps.length?P.steps[b+1].t:P.endT;
+  if(P.exact&&P.sec&&b+1<P.steps.length){        // bateria: a frase vai até a barra seguinte
+    const nb=P.bars.find(x=>x>P.steps[b].gcol);if(nb!=null)raw=Math.min(raw,Math.ceil(nb));
+  }
   return s+Math.ceil((raw-s)/P.cpb-1e-9)*P.cpb;
 }
 export const loopStart=()=>secStartT()-(S.countIn?BEATS*P.cpb:0);   // inclui 1 compasso de contagem
@@ -75,7 +90,7 @@ function metroTick(){
 export function metroResync(){metroReset();}
 /* Tempo (0..3) dentro do compasso do trecho — para as bolinhas do Palco. */
 export function beat(){const g0=secStartT();const b=Math.floor((P.pos-g0)/P.cpb+1e-6);return ((b%BEATS)+BEATS)%BEATS;}
-export const counting=()=>P.steps.length&&P.pos<P.steps[secA()].t-1e-9;
+export const counting=()=>P.steps.length&&P.pos<secStartT()-1e-9;
 
 /* ---------- reprodução ---------- */
 function trigger(i){P.lastPlucked=i;motor.pluckStep(i);}
@@ -92,8 +107,9 @@ export function play(){
   P.playing=true;P.lastTs=performance.now();emit('play');
   if(!inside){                                   // senão recomeça o trecho (com contagem)
     P.pos=loopStart();P.idx=a-1;P.lastPlucked=-1;metroReset();
-    if(P.pos<P.steps[a].t-1e-9){P.shownCount=Math.ceil((P.steps[a].t-P.pos)/P.cpb-1e-9);emit('count',P.shownCount);}
-    else{P.idx=a;emit('step',a);trigger(a);}
+    const s0=secStartT();
+    if(P.pos<s0-1e-9){P.shownCount=Math.ceil((s0-P.pos)/P.cpb-1e-9);emit('count',P.shownCount);}
+    else if(P.steps[a].t<=P.pos+1e-9){P.idx=a;emit('step',a);trigger(a);}
   }else{if(P.lastPlucked!==P.idx)trigger(P.idx);metroReset();}
   metroTick();
   requestAnimationFrame(frame);
@@ -110,7 +126,7 @@ function frame(ts){
     else{pause();return;}
   }
   metroTick();
-  const a=secA(),b=secB(),s0=P.steps[a].t;
+  const a=secA(),b=secB(),s0=secStartT();
   if(P.pos<s0){const n=Math.ceil((s0-P.pos)/P.cpb-1e-9);if(n!==P.shownCount){P.shownCount=n;emit('count',n);}}
   else{
     let k=Math.max(P.idx,a-1);

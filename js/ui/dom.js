@@ -74,3 +74,12 @@ export function attachGrip(ta,grip,storeKey){
     if(e.key==='ArrowDown'){e.preventDefault();setH(h+40);}else if(e.key==='ArrowUp'){e.preventDefault();setH(h-40);}});
   grip.addEventListener('dblclick',()=>setH(ta.scrollHeight+4));
 }
+
+/* Símbolo de cada instrumento: 6 linhas finas (guitarra), 4 grossas (baixo), kit visto de cima (bateria). */
+export const INST_NOME={guitarra:'Guitarra',baixo:'Baixo',bateria:'Bateria'};
+export function instGlyph(inst,s=26){
+  const o=`<svg class="glyph" width="${s}" height="${s}" viewBox="0 0 26 26" aria-hidden="true">`;
+  if(inst==='baixo')return o+[0,1,2,3].map(i=>`<line x1="2" y1="${5+i*5.3}" x2="24" y2="${5+i*5.3}" stroke="currentColor" stroke-width="${2+i*0.5}"/>`).join('')+'</svg>';
+  if(inst==='bateria')return o+'<circle cx="13" cy="16" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="5" cy="7" r="4" fill="currentColor"/><circle cx="21" cy="7" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  return o+[0,1,2,3,4,5].map(i=>`<line x1="2" y1="${4+i*3.6}" x2="24" y2="${4+i*3.6}" stroke="currentColor" stroke-width="1.2"/>`).join('')+'</svg>';
+}

@@ -2,8 +2,10 @@
 /* Compartilhada pela sala de prática e pelo Palco: trocar entre eles não reinicia a música.
    Rotas: #/tocar/<id>  ·  #/exercicio?r=9&s=pentmin&p=0&t=seq3&n=2&x=2[&rot=1][&prog=1]
           #/palco/tocar/<id>  ·  #/palco/exercicio?... */
-import {parseTab,findPhrases} from './core/parser.js';
+import {parseFor,detectInstrument} from './core/parser.js';
 import {makeExercise} from './core/gerador.js';
+import {makeBassExercise} from './core/baixo.js';
+import {makeDrumExercise} from './core/bateria.js';
 import {detectKey} from './core/teoria.js';
 import * as store from './dados/store.js';
 import * as player from './player.js';
@@ -12,15 +14,19 @@ import {rotinaDoDia} from './dados/rotinas.js';
 export let cur=null;
 const EX_TARGET=80;
 
+/* Guitarra: r s p t n x · baixo: i=baixo r k n x · bateria: i=bateria k x */
 export function exQuery(p,extra={}){
-  const q=new URLSearchParams({r:p.root,s:p.scale,p:p.pos,t:p.pattern,n:p.npb,x:p.reps||2,...extra});
-  return 'exercicio?'+q.toString();
+  const base=p.i==='baixo'?{i:'baixo',r:p.root,k:p.kind,n:p.npb||1,x:p.reps||2}
+    :p.i==='bateria'?{i:'bateria',k:p.k,x:p.reps||2}
+    :{r:p.root,s:p.scale,p:p.pos,t:p.pattern,n:p.npb,x:p.reps||2};
+  return 'exercicio?'+new URLSearchParams({...base,...extra}).toString();
 }
 function parseExQuery(qs){
-  const q=new URLSearchParams(qs);
-  const pos=q.get('p')==='all'?'all':+q.get('p');
-  return {params:{root:+q.get('r'),scale:q.get('s'),pos,pattern:q.get('t'),npb:+q.get('n'),reps:+(q.get('x')||2)},
-    rot:q.has('rot')?+q.get('rot'):null,prog:q.get('prog')==='1'};
+  const q=new URLSearchParams(qs),i=q.get('i')||'guitarra',reps=+(q.get('x')||2);
+  const params=i==='baixo'?{i,root:+q.get('r'),kind:q.get('k'),npb:+(q.get('n')||1),reps}
+    :i==='bateria'?{i,k:q.get('k'),reps}
+    :{root:+q.get('r'),scale:q.get('s'),pos:q.get('p')==='all'?'all':+q.get('p'),pattern:q.get('t'),npb:+q.get('n'),reps};
+  return {params,inst:i,rot:q.has('rot')?+q.get('rot'):null,prog:q.get('prog')==='1'};
 }
 
 /* sub: 'tocar/<id>' ou 'exercicio?...' */
@@ -30,28 +36,34 @@ export function open(sub){
   if(sub.startsWith('tocar/')){
     const it=store.getItem(decodeURIComponent(sub.slice(6)));
     if(!it)return null;
-    const parsed=parseTab(it.text);
+    const inst=it.inst||detectInstrument(it.text).inst;
+    const parsed=parseFor(it.text,inst);
     if(!parsed.steps.length)return null;
-    const phrases=findPhrases(parsed.steps,parsed.bars,parsed.staveStarts);
-    const k=it.key||detectKey(parsed.steps);
-    store.updateItem(it.id,{openedAt:Date.now(),notes:parsed.steps.reduce((s,x)=>s+x.notes.length,0),phrases:phrases.length,key:k});
-    ctx={sub,kind:'tab',item:it,title:it.title,text:it.text,parsed,phrases,key:k.pc,minor:k.minor,scale:null,
+    const phrases=parsed.phrases,drum=inst==='bateria';
+    const k=drum?null:(it.key||detectKey(parsed.steps));
+    store.updateItem(it.id,{openedAt:Date.now(),notes:parsed.steps.reduce((s,x)=>s+x.notes.length,0),phrases:phrases.length,key:k,inst,
+      ...(inst==='baixo'?{strings:parsed.strings}:{})});
+    ctx={sub,kind:'tab',inst,item:it,title:it.title,text:it.text,parsed,phrases,key:k?k.pc:0,minor:k?k.minor:null,scale:null,
       target:it.target||90,speed:it.speed||100,label:'fret',back:'#/tabs',backLabel:'Minhas tabs'};
   }else if(sub.startsWith('exercicio')){
-    const {params,rot,prog}=parseExQuery(sub.split('?')[1]||'');
-    const ex=makeExercise(params);
-    const parsed=parseTab(ex.text);
-    const phrases=findPhrases(parsed.steps,parsed.bars,parsed.staveStarts);
-    const rotina=rot!=null?rotinaDoDia():null;
+    const {params,inst,rot,prog}=parseExQuery(sub.split('?')[1]||'');
+    let ex;
+    try{ex=inst==='baixo'?makeBassExercise(params):inst==='bateria'?makeDrumExercise(params):makeExercise(params);}catch(e){return null;}
+    const parsed=parseFor(ex.text,inst);
+    const phrases=parsed.phrases;
+    const rotina=rot!=null?rotinaDoDia(inst):null;
     const step=rotina?rotina.steps[rot]:null;
     const parts=ex.title.split(' · ');            // "Lá pentatônica menor · posição 1 · sequência de 3 · colcheias"
-    ctx={sub,kind:'ex',ex,params,sig:store.exSig(params),title:parts.slice(0,2).join(' · '),subtitle:parts.slice(2).join(' · '),
-      fullTitle:ex.title,text:ex.text,parsed,phrases,key:params.root,scale:params.scale,minor:null,
+    const cut=inst==='bateria'?1:2;
+    ctx={sub,kind:'ex',inst,ex,params,sig:store.exSig(params),title:parts.slice(0,cut).join(' · '),subtitle:parts.slice(cut).join(' · '),
+      fullTitle:ex.title,text:ex.text,parsed,phrases,key:params.root||0,scale:inst==='guitarra'?params.scale:null,minor:null,
       target:step?step.target:EX_TARGET,speed:prog?60:100,prog,label:'degree',
       rotina,rot,back:'#/exercicios',backLabel:'Exercícios'};
   }else return null;
   cur=ctx;
-  player.load({steps:ctx.parsed.steps,bars:ctx.parsed.bars,phrases:ctx.phrases},
+  ctx.snames=ctx.parsed.snames;ctx.tuning=ctx.parsed.tuning;
+  player.load({steps:ctx.parsed.steps,bars:ctx.parsed.bars,phrases:ctx.phrases,exact:ctx.inst==='bateria',len:ctx.parsed.len||0,
+    inst:ctx.inst,tuning:ctx.parsed.tuning},
     {bpm:Math.round(ctx.target*ctx.speed/100),cpb:ctx.kind==='ex'?ctx.ex.cpb:4});
   if(ctx.kind==='tab'&&ctx.item.sec&&ctx.phrases[ctx.item.sec.pb]){   // volta no trecho em que parou
     const s=ctx.item.sec;player.setSection({a:ctx.phrases[s.pa].a,b:ctx.phrases[s.pb].b,pa:s.pa,pb:s.pb});

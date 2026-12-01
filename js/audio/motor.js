@@ -1,5 +1,6 @@
-// TabReader · motor de áudio: corda física, timbres (SD-1 e limpa), metrônomo
+// TabReader · motor de áudio: corda física, timbres (SD-1 e limpa), baixo, bateria, metrônomo
 import {TUNING} from '../core/teoria.js';
+import {drumSample} from './bateria.js';
 import {CAB_IR_SR,CAB_IR_B64} from '../dados/ir-ac30.js';
 import {SD1_CFG,SD1_MODES} from '../dados/sd1.js';
 import {namSpec,b64f32,namEngine,namProcessorMain} from './nam.js';
@@ -12,6 +13,13 @@ let cfg={steps:()=>[],ups:()=>6};
 export function configure(o){cfg=Object.assign({},cfg,o);if(o.settings)S=o.settings;}
 export const getContext=()=>ac;
 export function changeTimbre(){if(ac){stopAll();BUF.clear();ensureAudio();}}   // ao trocar timbre ou modo do SD-1
+/* Instrumento da música aberta: 'guitarra' | 'baixo' | 'bateria' (tuning: MIDI das cordas, de cima para baixo). */
+let INS={inst:'guitarra',tuning:TUNING};
+export function setInstrument(inst,tuning){
+  inst=inst||'guitarra';
+  if(INS.inst!==inst)stopAll();
+  INS={inst,tuning:tuning||TUNING};
+}
 /* Corda física (Karplus-Strong estendido): um ruído de palhetada circula numa
    linha de atraso com perdas e vira uma corda vibrando. Cada corda (0..5) tem no
    máximo uma voz; h/p/s mudam a altura da voz que já soa (legato, sem nova palhetada). */
@@ -20,7 +28,9 @@ const TIMBRES={
   // noise: raspada da palheta · t60: sustentação (s) por corda, e..E · damp: perda de agudos por corda (0..1)
   // pu: posição do captador (fração da corda) · res: ressonância do captador [Hz, Q]
   clean:{exc:0.6,pick:0.15,noise:0.06,t60:[3,3.3,3.6,4,4.4,4.8],damp:[0.45,0.5,0.6,0.7,0.8,0.9],pu:0.1,res:[4800,2.2]},
-  sd1:{exc:0.58,pick:0.15,noise:0.06,t60:[3.2,3.5,3.8,4.2,4.6,5],damp:[0.5,0.55,0.65,0.75,0.85,0.95],pu:0.1,res:[4800,2.2]}
+  sd1:{exc:0.58,pick:0.15,noise:0.06,t60:[3.2,3.5,3.8,4.2,4.6,5],damp:[0.5,0.55,0.65,0.75,0.85,0.95],pu:0.1,res:[4800,2.2]},
+  // baixo tocado com os dedos: ataque macio, perto do braço, sustentação longa (G D A E B)
+  baixo:{exc:0.32,pick:0.24,noise:0.015,t60:[5,5.5,6,6.5,7],damp:[0.6,0.65,0.7,0.75,0.8],pu:0.14,res:[2600,1.1]}
 };
 const BUF_SEC=3,BUF_VARIANTS=3;                   // 3 variações por nota: repetições não soam idênticas
 const hz=m=>440*Math.pow(2,(m-69)/12);
@@ -54,10 +64,11 @@ function stringLoop(exc,len,period,S_,rho){
   return d;
 }
 function stringBuffer(s,fret,variant){
-  const key=S.timbre+'|'+s+'|'+fret+'|'+variant;
+  const tim=INS.inst==='baixo'?'baixo':S.timbre,midi=INS.tuning[s]+fret;
+  const key=tim+'|'+s+'|'+midi+'|'+variant;
   let e=BUF.get(key);
   if(e){BUF.delete(key);BUF.set(key,e);return e;}
-  const P=TIMBRES[S.timbre]||TIMBRES.clean,sr=ac.sampleRate,f=hz(TUNING[s]+fret),period=sr/f;
+  const P=TIMBRES[tim]||TIMBRES.clean,sr=ac.sampleRate,f=hz(midi),period=sr/f;
   const len=Math.floor(sr*BUF_SEC),M=Math.max(4,Math.round(period));
   // palhetada: a corda é solta num "triângulo" com o pico onde a palheta tocou
   // (ida e volta da onda no laço: metade positiva, metade espelhada negativa) + raspada da palheta
@@ -182,14 +193,51 @@ function sd1Chain(inp,out){
   const post=gainN(makeup/NAM_IN);node.connect(post);
   return voxChain(post,out,Object.assign({},SD1_AMP,{out:SD1_OUT}));
 }
-function chainKey(){return S.timbre==='sd1'?'sd1:'+S.sd1:S.timbre;}
+function chainKey(){
+  if(INS.inst==='bateria')return 'bateria';
+  if(INS.inst==='baixo')return 'baixo:'+(S.baixo||'limpo');
+  return S.timbre==='sd1'?'sd1:'+S.sd1:S.timbre;
+}
+/* Baixo: equalização de amplificador de baixo e compressor; "drive" distorce só os médios
+   (o grave segue limpo, como num pedal de baixo com mistura). */
+function bassChain(inp){
+  const pre=series([inp,biq('highpass',35,0.7),biq('lowshelf',100,null,3),biq('peaking',650,0.9,-3),biq('highshelf',2500,null,-1)]);
+  const comp=ac.createDynamicsCompressor();
+  comp.threshold.value=-24;comp.ratio.value=4;comp.attack.value=0.005;comp.release.value=0.15;
+  pre.connect(comp);
+  if(S.baixo!=='drive')return series([comp,biq('lowpass',5000,0.7),gainN(BASS_OUT)]);
+  const sum=gainN(BASS_DRIVE_OUT);
+  series([comp,biq('lowpass',220,0.7)]).connect(sum);
+  series([comp,biq('highpass',200,0.7),gainN(3),shaper(3),biq('peaking',1100,0.9,4),biq('lowpass',3200,0.7),gainN(0.45)]).connect(sum);
+  return sum;
+}
+const BASS_OUT=0.65,BASS_DRIVE_OUT=0.32,DRUM_OUT=0.5;   // volumes: RMS ~0,1 como a guitarra
+/* Bateria: amostras sintetizadas uma vez por contexto (3 variações por peça). */
+const DRUMBUF=new Map();
+function drumBuf(piece){
+  let l=DRUMBUF.get(piece);
+  if(!l){
+    l=[0,1,2].map(()=>{const d=drumSample(piece,ac.sampleRate),b=ac.createBuffer(1,d.length,ac.sampleRate);b.getChannelData(0).set(d);return b;});
+    DRUMBUF.set(piece,l);
+  }
+  return l[Math.floor(Math.random()*l.length)];
+}
+function drumChain(inp){
+  const comp=ac.createDynamicsCompressor();
+  comp.threshold.value=-14;comp.ratio.value=3;comp.attack.value=0.004;comp.release.value=0.12;
+  ['BD','SD','HH','CC'].forEach(drumBuf);         // as mais usadas ficam prontas antes do 1º toque
+  return series([inp,biq('highpass',30,0.7),comp,gainN(DRUM_OUT)]);
+}
 function buildChain(){
   if(chain){try{chain.out.disconnect();}catch(e){}}
-  const T=TIMBRES[S.timbre]?S.timbre:'clean',inp0=ac.createGain(),out=ac.createGain(),R=TIMBRES[T].res;
+  const T=INS.inst==='baixo'?'baixo':TIMBRES[S.timbre]?S.timbre:'clean',inp0=ac.createGain(),out=ac.createGain();
+  const R=INS.inst==='bateria'?null:TIMBRES[T].res;
   let inp=inp0;
   if(R){inp=biq('lowpass',R[0],R[1]);inp0.connect(inp);}  // ressonância do captador (bobina + cabo)
   let tone,rev=0.18,temp=false;
-  if(T==='sd1'){
+  if(INS.inst==='bateria'){tone=drumChain(inp);rev=0.1;}
+  else if(INS.inst==='baixo'){tone=bassChain(inp);rev=0.04;}
+  else if(T==='sd1'){
     if(namMode){
       try{tone=sd1Chain(inp,out);rev=SD1_AMP.rev*0.6;}
       catch(e){                                   // nunca deixa o app mudo: avisa e usa o drive provisório
@@ -258,11 +306,35 @@ function newVoice(s,fret,t,vol){
   src.onended=()=>{if(voices[s]===v)voices[s]=null;stopLfos(v,0);try{g.disconnect();}catch(e){}};
   return v;
 }
-function stopAll(){if(!ac)return;const t=ac.currentTime;voices.forEach((v,s)=>{damp(v,t,0.02);voices[s]=null;});}
+function stopAll(){
+  if(!ac)return;const t=ac.currentTime;voices.forEach((v,s)=>{damp(v,t,0.02);voices[s]=null;});
+  drumSrc.forEach(v=>{v.g.gain.setTargetAtTime(0,t,0.02);try{v.src.stop(t+0.2);}catch(e){}});drumSrc.clear();hat=null;
+}
+/* Bateria: cada batida é uma amostra; o chimbal novo corta o anterior (aberto → fechado). */
+const drumSrc=new Set();let hat=null;
+function hit(key,t,vol){
+  const src=ac.createBufferSource(),g=ac.createGain();
+  src.buffer=drumBuf(key);src.playbackRate.value=0.98+0.04*Math.random();
+  g.gain.value=vol;src.connect(g);g.connect(chain.input);src.start(t);
+  const v={src,g};drumSrc.add(v);src.onended=()=>{drumSrc.delete(v);try{g.disconnect();}catch(e){}};
+  return v;
+}
+function drumStep(st){
+  const t=ac.currentTime+0.01;
+  st.notes.forEach(n=>{
+    const key=n.piece==='HH'&&n.type==='o'?'HO':n.piece;
+    const vol=(n.type==='g'?0.25:n.accent?1:0.75)*(0.9+0.2*Math.random());
+    if(key==='HH'||key==='HO'||key==='HF'){if(hat)hat.g.gain.setTargetAtTime(0,t,0.008);}
+    if(n.flam)hit(key,t,vol*0.35);
+    const v=hit(key,t+(n.flam?0.03:0),vol);
+    if(key==='HH'||key==='HO'||key==='HF')hat=v;
+  });
+}
 
 function pluckStep(i){
   if(!S.sound||!ac||!chain)return;
   const steps=cfg.steps(),st=steps[i],nx=steps[i+1];
+  if(INS.inst==='bateria'){drumStep(st);return;}
   const dur=nx?Math.max(0.12,(nx.t-st.t)/cfg.ups()):0.9;
   const t=ac.currentTime+0.01;
   const vol=0.5/Math.sqrt(st.notes.length);
@@ -318,4 +390,4 @@ function metroClick(t,accent){                   // clique curto; o 1º tempo do
   o.connect(g);g.connect(metroOut);o.start(t);o.stop(t+0.06);
 }
 
-export {ensureAudio,pluckStep,stopAll,metroClick,namLoad,stringBuffer,TIMBRES};
+export {ensureAudio,pluckStep,stopAll,metroClick,namLoad,stringBuffer,TIMBRES,drumBuf};

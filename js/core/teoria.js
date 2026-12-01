@@ -3,7 +3,9 @@ import {exDegree} from './gerador.js';
 export const TUNING=[64,59,55,50,45,40];         // e B G D A E (MIDI), de cima para baixo
 export const SNAME=['e','B','G','D','A','E'];
 export const NN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
-export const pcOf=n=>(TUNING[n.string]+n.fret)%12;
+export const BASS_TUNING={4:[43,38,33,28],5:[43,38,33,28,23]};   // G D A E (B), de cima para baixo
+export const BASS_SNAME={4:['G','D','A','E'],5:['G','D','A','E','B']};
+export const pcOf=n=>((n.midi!=null?n.midi:TUNING[n.string]+n.fret)%12+12)%12;
 export const noteName=n=>NN[pcOf(n)];
 /* Grau da nota em relação a uma tônica (com a grafia da escala do exercício, se houver). */
 export const degreeOf=(n,key,scale)=>exDegree(pcOf(n),key,scale||null);

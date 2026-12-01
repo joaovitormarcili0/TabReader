@@ -1,6 +1,8 @@
 // TabReader · sala de prática (#/tocar/<id> e #/exercicio?...)
-import {$,esc,segHtml,bindSeg,setSeg,toast} from '../ui/dom.js';
+import {$,esc,segHtml,bindSeg,setSeg,toast,INST_NOME} from '../ui/dom.js';
 import {createNeck} from '../ui/braco.js';
+import {createDrums,lanesOf,PIECE_NAME,LIMB_NAME} from '../ui/bateria.js';
+import {limbsOf} from '../core/parser.js';
 import {SNAME,NN,pcOf,noteName,degreeOf} from '../core/teoria.js';
 import {measureOf} from '../core/parser.js';
 import {EX_NOTE_PT,EX_NOTE} from '../core/gerador.js';
@@ -19,14 +21,16 @@ export function render(view,sub){
   const ctx=sess.open(sub);
   if(!ctx){view.innerHTML=`<div class="wrap page"><h1 class="display-l">Não encontrei essa tab</h1><p class="muted" style="margin:12px 0 24px">Ela pode ter sido excluída.</p><a class="btn primary" href="#/tabs">Ir para Minhas tabs</a></div>`;return;}
   const S=store.settings();
-  const isTab=ctx.kind==='tab';
+  const isTab=ctx.kind==='tab',drum=ctx.inst==='bateria',bass=ctx.inst==='baixo';
+  const SN=ctx.snames||SNAME,unit=drum?['compasso','compassos','Compasso','Compassos']:['frase','frases','Frase','Frases'];
+  const instTag=ctx.inst==='guitarra'?'':' · '+(bass?'BAIXO'+(isTab&&ctx.parsed.strings===5?' 5':''):'BATERIA');
   if(!isTab&&mode==='ouvir')mode='praticar';
   view.innerHTML=`
   <div class="sala">
     <header class="sala-top"><div class="wrap sala-top-in">
       <div class="sala-id">
         <a class="crumb" href="${ctx.back}">← ${esc(ctx.backLabel)}</a>
-        <div class="ttl"><h1 class="title">${esc(ctx.title)}</h1><span class="tag">${isTab?'TAB':'EXERCÍCIO'}</span></div>
+        <div class="ttl"><h1 class="title">${esc(ctx.title)}</h1><span class="tag">${isTab?'TAB':'EXERCÍCIO'}${instTag}</span></div>
         ${ctx.subtitle?`<p class="small muted">${esc(ctx.subtitle)} · ${esc(ctx.ex.notes)}</p>`:''}
       </div>
       <div class="row">
@@ -38,7 +42,10 @@ export function render(view,sub){
       <button class="btn solid" id="bStep">Concluir passo →</button></div></div>`:''}
     <div class="wrap sala-main">
       <div class="now" id="now" aria-live="polite"></div>
-      <div class="neck-wrap"><svg id="neck" class="neck" role="img" aria-label="Braço da guitarra"></svg></div>
+      ${drum?`<div class="drum-wrap"><svg id="dgrid" class="dgrid" role="img" aria-label="Grade da bateria: uma linha por peça"></svg>
+        <div class="kitrow"><svg id="kit" class="kit" role="img" aria-label="Kit visto de cima: peça e membro que toca"></svg>
+        <p class="kit-leg small"><span class="label">Legenda</span><br>✕ prato ou chimbal · ● tambor · ○ nota fantasma<br><span class="lim">MD</span> mão direita · <span class="lim">ME</span> mão esquerda · <span class="lim">PD</span> pé direito</p></div></div>`
+      :`<div class="neck-wrap"><svg id="neck" class="neck" role="img" aria-label="Braço ${bass?'do baixo':'da guitarra'}"></svg></div>`}
       <div class="tabtext" id="tabtext" aria-hidden="true"><pre></pre><span class="cur"></span></div>
       <section class="pratica" id="pratica" aria-label="Trechos">
         <div class="tl-h"><span id="secLbl"></span><span id="doneLbl"></span></div>
@@ -72,45 +79,62 @@ export function render(view,sub){
     <dialog class="sheet" id="dlg" aria-labelledby="dlgT"></dialog>
   </div>`;
 
-  const neckSvg=$('#neck',view),neck=createNeck(neckSvg);
+  const neckSvg=$(drum?'#dgrid':'#neck',view),neck=drum?null:createNeck(neckSvg),drums=drum?createDrums(neckSvg,$('#kit',view)):null;
   const P=player.P;
   const nowEl=$('#now',view),tl=$('#tl',view),tabtext=$('#tabtext',view);
 
   /* ---------- braço ---------- */
   function buildNeck(){
-    const notes=(P.sec?P.steps.slice(P.sec.a,P.sec.b+1):P.steps).flatMap(s=>s.notes);
-    neck.build({notes,label:ctx.label,key:ctx.key,scale:ctx.scale,showTonic:!isTab||ctx.label==='degree',
-      scalePcs:isTab?null:ctx.ex.pcs,range:S.range,ghost:S.ghost,exercise:!isTab});
+    if(drum){drums.build({steps:P.steps,lanes:lanesOf(P.steps),cpb:P.cpb,len:P.endT,pos:()=>P.pos,playing:()=>P.playing});}
+    else{
+      const notes=(P.sec?P.steps.slice(P.sec.a,P.sec.b+1):P.steps).flatMap(s=>s.notes);
+      neck.build({notes,label:ctx.label,key:ctx.key,scale:ctx.scale,showTonic:!isTab||ctx.label==='degree',
+        scalePcs:isTab||!ctx.ex.pcs?null:ctx.ex.pcs,range:S.range,ghost:S.ghost,exercise:!isTab,snames:ctx.snames,tuning:ctx.tuning});
+    }
     if(P.idx>=0&&!player.counting())drawStep(P.idx);
   }
+  /* Bateria: tempo e subdivisão da batida dentro do compasso. */
+  function beatOf(st){
+    const bar=4*P.cpb,t=st.t,b=Math.floor(t/bar),q=t-b*bar,beat=Math.floor(q/P.cpb)+1,sub=q%P.cpb;
+    return {bar:b+1,beat,sub:P.cpb===4?['','e','&','a'][sub]:''};
+  }
   function drawStep(i){
-    neck.render(i,{steps:P.steps,a:player.secA(),b:player.secB(),loop:S.loop&&!!P.sec});
     const st=P.steps[i];
+    if(drum){
+      drums.render(i);
+      const L=limbsOf(st.notes),bt=beatOf(st);
+      nowEl.innerHTML=`<span class="deg">${bt.beat}</span><b>${st.notes.map(n=>PIECE_NAME[n.piece]).join(' + ')}</b>`+
+        `<span class="det">${st.notes.map((n,k)=>`<span class="lim on" title="${LIMB_NAME[L[k]]}">${L[k]}</span> ${PIECE_NAME[n.piece].toLowerCase()}${n.type==='g'?' (fantasma)':n.accent?' (acento)':''}`).join(' · ')} · compasso ${bt.bar}, tempo ${bt.beat}${bt.sub?' '+bt.sub:''}</span>`;
+      drawCursor(i);markNow();return;
+    }
+    neck.render(i,{steps:P.steps,a:player.secA(),b:player.secB(),loop:S.loop&&!!P.sec});
     const deg=n=>degreeOf(n,ctx.key,ctx.scale);
     const tech=n=>n.tech==='h'?' · hammer-on':n.tech==='p'?' · pull-off':n.tech==='s'?' · slide':'';
     const extra=n=>(n.bendTo!=null?' · bend':'')+(n.vib?' · vibrato':'');
     const first=st.notes[0];
     nowEl.innerHTML=`<span class="deg">${esc(neck.label(first))}</span><b>${st.notes.map(noteName).join(' + ')}</b>`+
-      st.notes.map(n=>`<span class="det">corda ${n.string+1} (${SNAME[n.string]}) · casa ${n.fret}${(!isTab||ctx.label==='degree')?' · grau '+deg(n):''}${tech(n)}${extra(n)}</span>`).join('');
+      `<span class="det">${st.notes.map(n=>`corda ${n.string+1} (${SN[n.string]}) · casa ${n.fret}${(!isTab||ctx.label==='degree')?' · grau '+deg(n):''}${tech(n)}${extra(n)}`).join(' / ')}</span>`;
     drawCursor(i);markNow();
   }
   function drawIdle(){
-    neck.clear();
-    nowEl.innerHTML=`<span class="deg idle">▶</span><b>Pronto</b><span class="det">${isTab?'Aperte tocar ou use ‹ ›':'Notas: '+esc(ctx.ex.notes)}</span>`;
+    if(drum)drums.clear();else neck.clear();
+    nowEl.innerHTML=`<span class="deg idle">▶</span><b>Pronto</b><span class="det">${isTab||drum?'Aperte tocar ou use ‹ ›':'Notas: '+esc(ctx.ex.notes)}</span>`;
   }
   function drawCount(n){
-    neck.renderCount(P.steps[player.secA()].notes);
-    nowEl.innerHTML=`<span class="deg count">${n}</span><b>Contagem</b><span class="det">primeira nota: corda ${P.steps[player.secA()].notes[0].string+1}, casa ${P.steps[player.secA()].notes[0].fret}</span>`;
+    const f=P.steps[player.secA()];
+    if(drum){drums.renderCount();nowEl.innerHTML=`<span class="deg count">${n}</span><b>Contagem</b><span class="det">começa no compasso ${beatOf(f).bar}</span>`;return;}
+    neck.renderCount(f.notes);
+    nowEl.innerHTML=`<span class="deg count">${n}</span><b>Contagem</b><span class="det">primeira nota: corda ${f.notes[0].string+1} (${SN[f.notes[0].string]}), casa ${f.notes[0].fret}</span>`;
   }
 
   /* ---------- tab em texto com cursor ---------- */
   const blocks=ctx.parsed.blocks;let curBlock=-1;
   function drawCursor(i){
-    const g=P.steps[i].gcol;let bi=0;
-    for(let q=0;q<blocks.length;q++)if(blocks[q].offset<=g)bi=q;
+    const st=P.steps[i],g=st.gcol;let bi=0;
+    if(st.blk!=null)bi=st.blk;else for(let q=0;q<blocks.length;q++)if(blocks[q].offset<=g)bi=q;
     const b=blocks[bi],pre=$('pre',tabtext),c=$('.cur',tabtext);
     if(bi!==curBlock){pre.textContent=b.lines.join('\n');curBlock=bi;}
-    const col=g-b.offset+b.prefix[0];
+    const col=st.cc!=null?st.cc:g-b.offset+b.prefix[0];
     c.style.setProperty('--col',col);c.hidden=false;
     const cx=c.offsetLeft,w=tabtext.clientWidth;
     if(cx<tabtext.scrollLeft+40||cx>tabtext.scrollLeft+w-60)tabtext.scrollLeft=Math.max(0,cx-w/2);
@@ -122,10 +146,10 @@ export function render(view,sub){
     const done=sess.doneSet(),sec=P.sec;
     tl.innerHTML=ctx.phrases.map((p,i)=>{
       const inS=!sec||(i>=sec.pa&&i<=sec.pb);
-      return `<button class="seg-ph${inS&&sec?' in':''}${done.has(i)?' done':''}" data-i="${i}" style="flex:${player.phraseSpan(p)}" aria-pressed="${!!sec&&inS}" title="Frase ${i+1} · notas ${p.a+1}–${p.b+1}"><span>${i+1}</span></button>`;
+      return `<button class="seg-ph${inS&&sec?' in':''}${done.has(i)?' done':''}" data-i="${i}" style="flex:${player.phraseSpan(p)}" aria-pressed="${!!sec&&inS}" title="${unit[2]} ${i+1} · ${drum?'batidas':'notas'} ${p.a+1}–${p.b+1}"><span>${i+1}</span></button>`;
     }).join('');
     const bars=ctx.parsed.bars,m=(p)=>bars.length?' · c. '+measureOf(P.steps[p.a].gcol,bars)+'–'+measureOf(P.steps[p.b].gcol,bars):'';
-    $('#secLbl',view).innerHTML=sec?`<b>${sec.pa===sec.pb?'Frase '+(sec.pa+1):'Frases '+(sec.pa+1)+'–'+(sec.pb+1)}</b> em loop${m({a:sec.a,b:sec.b})}`:`<b>Solo inteiro</b> · ${ctx.phrases.length} frases`;
+    $('#secLbl',view).innerHTML=sec?`<b>${sec.pa===sec.pb?unit[2]+' '+(sec.pa+1):unit[3]+' '+(sec.pa+1)+'–'+(sec.pb+1)}</b> em loop${drum?'':m({a:sec.a,b:sec.b})}`:`<b>${drum||bass?'Tab inteira':'Solo inteiro'}</b> · ${ctx.phrases.length} ${ctx.phrases.length===1?unit[0]:unit[1]}`;
     $('#doneLbl',view).textContent=isTab?`${done.size} de ${ctx.phrases.length} dominadas`:'';
     const best=sess.bestBpm();$('#bestLbl',view).textContent=best?`Melhor tempo: ${best} BPM`:'';
     markNow();
@@ -167,7 +191,9 @@ export function render(view,sub){
     if(ctx.prog&&ctx.speed>60){sess.setSpeed(60);drawSpeed();}
     toast(ctx.prog?'Treino progressivo: +5% a cada volta, até 100%':'Treino progressivo desligado');
   };
-  const drawTone=()=>{$('#bTone',view).innerHTML=S.timbre==='sd1'?`<b>Boss SD-1</b><span>${esc(SD1_MODES[S.sd1].name)} · AC30</span>`:'<b>Guitarra limpa</b><span>sem pedal</span>';};
+  const drawTone=()=>{$('#bTone',view).innerHTML=drum?'<b>Bateria acústica</b><span>kit de 5 peças</span>'
+    :bass?(S.baixo==='drive'?'<b>Baixo com drive</b><span>grave limpo + médios saturados</span>':'<b>Baixo limpo</b><span>amplificador de baixo</span>')
+    :S.timbre==='sd1'?`<b>Boss SD-1</b><span>${esc(SD1_MODES[S.sd1].name)} · AC30</span>`:'<b>Guitarra limpa</b><span>sem pedal</span>';};
 
   /* ---------- modos ---------- */
   function applyMode(){
@@ -187,28 +213,30 @@ export function render(view,sub){
   function openSettings(){
     dlg.innerHTML=`<header><h2 class="heading" id="dlgT">Ajustes</h2><button class="icon-btn" id="dClose" aria-label="Fechar">✕</button></header>
     <div class="body">
-      <div class="field"><span class="label">Timbre</span>${segHtml('timbre',[['sd1','Boss SD-1'],['clean','Guitarra limpa']],S.timbre,'Timbre')}</div>
+      ${drum?'':bass?`<div class="field"><span class="label">Timbre</span>${segHtml('baixo',[['limpo','Baixo limpo'],['drive','Baixo com drive']],S.baixo||'limpo','Timbre')}</div>`
+      :`<div class="field"><span class="label">Timbre</span>${segHtml('timbre',[['sd1','Boss SD-1'],['clean','Guitarra limpa']],S.timbre,'Timbre')}</div>
       <label class="field" ${S.timbre==='sd1'?'':'hidden'} id="fSd1"><span class="label">Modo do SD-1</span>
-        <select class="select" id="dSd1">${Object.entries(SD1_MODES).map(([k,m])=>`<option value="${k}" ${k===S.sd1?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>
-      <div class="field"><span class="label">Dentro das notas</span>${segHtml('label',[['fret','Casa'],['degree','Grau'],['name','Nota']],ctx.label,'Dentro das notas')}</div>
-      <label class="field" id="fKey" ${isTab&&ctx.label==='degree'?'':'hidden'}><span class="label">Tom (para os graus)</span>
+        <select class="select" id="dSd1">${Object.entries(SD1_MODES).map(([k,m])=>`<option value="${k}" ${k===S.sd1?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`}
+      ${drum?'':`<div class="field"><span class="label">Dentro das notas</span>${segHtml('label',[['fret','Casa'],['degree','Grau'],['name','Nota']],ctx.label,'Dentro das notas')}</div>`}
+      <label class="field" id="fKey" ${isTab&&!drum&&ctx.label==='degree'?'':'hidden'}><span class="label">Tom (para os graus)</span>
         <select class="select" id="dKey">${EX_NOTE_PT.map((n,i)=>`<option value="${i}" ${i===ctx.key?'selected':''}>${n} (${EX_NOTE[i]})</option>`).join('')}</select></label>
       <label class="field"><span class="label">Tempo original (BPM)</span><input class="input" type="number" id="dTarget" min="30" max="300" value="${ctx.target}"></label>
       <div class="field"><span class="label">Respiro entre repetições</span>${segHtml('rest',[['0','Nenhum'],['1','1 tempo'],['2','2 tempos'],['4','1 compasso']],S.rest,'Respiro')}</div>
-      ${isTab?`<div class="field"><span class="label">Colunas por tempo</span>${segHtml('cpb',[['2','2'],['4','4'],['8','8']],P.cpb,'Colunas por tempo')}</div>
-      <div class="field"><span class="label">Espaçamento</span>${segHtml('spacing',[['prop','Proporcional à tab'],['uni','Uniforme']],S.spacing,'Espaçamento')}</div>`:''}
-      <div class="field"><span class="label">Braço</span>${segHtml('range',[['fit','Ajustado ao trecho'],['full','Completo']],S.range,'Braço')}</div>
-      <div class="field"><span class="label">Notas do trecho</span>${segHtml('ghost',[['1','Mostrar'],['0','Esconder']],S.ghost?'1':'0','Notas do trecho')}</div>
+      ${isTab?`<div class="field"><span class="label">${drum?'Colunas por tempo (4 = semicolcheias)':'Colunas por tempo'}</span>${segHtml('cpb',[['2','2'],['4','4'],['8','8']],P.cpb,'Colunas por tempo')}</div>
+      ${drum?'':`<div class="field"><span class="label">Espaçamento</span>${segHtml('spacing',[['prop','Proporcional à tab'],['uni','Uniforme']],S.spacing,'Espaçamento')}</div>`}`:''}
+      ${drum?'':`<div class="field"><span class="label">Braço</span>${segHtml('range',[['fit','Ajustado ao trecho'],['full','Completo']],S.range,'Braço')}</div>
+      <div class="field"><span class="label">Notas do trecho</span>${segHtml('ghost',[['1','Mostrar'],['0','Esconder']],S.ghost?'1':'0','Notas do trecho')}</div>`}
       <div class="field full"><span class="label">Tema</span>${segHtml('theme',[['auto','Automático'],['light','Claro'],['dark','Escuro']],S.theme,'Tema')}</div>
     </div>`;
     $('#dClose',dlg).onclick=()=>dlg.close();
     bindSeg(dlg,'timbre',v=>{store.setSetting('timbre',v);$('#fSd1',dlg).hidden=v!=='sd1';motor.changeTimbre();drawTone();});
-    $('#dSd1',dlg).onchange=e=>{store.setSetting('sd1',e.target.value);motor.changeTimbre();drawTone();};
+    bindSeg(dlg,'baixo',v=>{store.setSetting('baixo',v);motor.changeTimbre();drawTone();});
+    const sd=$('#dSd1',dlg);if(sd)sd.onchange=e=>{store.setSetting('sd1',e.target.value);motor.changeTimbre();drawTone();};
     bindSeg(dlg,'label',v=>{ctx.label=v;$('#fKey',dlg).hidden=!(isTab&&v==='degree');buildNeck();});
     $('#dKey',dlg).onchange=e=>{ctx.key=+e.target.value;buildNeck();};
     $('#dTarget',dlg).onchange=e=>{sess.setTarget(+e.target.value);drawSpeed();};
     bindSeg(dlg,'rest',v=>store.setSetting('rest',+v));
-    bindSeg(dlg,'cpb',v=>player.setCpb(+v));
+    bindSeg(dlg,'cpb',v=>{player.setCpb(+v);if(drum)buildNeck();});
     bindSeg(dlg,'spacing',v=>{store.setSetting('spacing',v);player.relayout();drawTimeline();});
     bindSeg(dlg,'range',v=>{store.setSetting('range',v);buildNeck();});
     bindSeg(dlg,'ghost',v=>{store.setSetting('ghost',v==='1');buildNeck();});
@@ -253,5 +281,5 @@ export function render(view,sub){
   applyMode();buildNeck();drawTimeline();drawSpeed();drawTone();setPlayIcon();
   if(P.idx>=0)drawStep(P.idx);else drawIdle();
 
-  return ()=>{off();document.removeEventListener('keydown',onKey);window.removeEventListener('resize',onResize);};
+  return ()=>{off();if(drums)drums.destroy();document.removeEventListener('keydown',onKey);window.removeEventListener('resize',onResize);};
 }

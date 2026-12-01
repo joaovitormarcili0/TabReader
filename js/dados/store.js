@@ -2,13 +2,13 @@
 /* Onde fica: na CONTA do usuário (Firestore, via attachCloud) depois do login;
    antes do login, ou no "modo local de desenvolvimento", no localStorage deste navegador.
    Modelo
-   item (tab):  {id, title, text, key:{pc,minor}, notes, phrases, createdAt, openedAt, practicedAt,
+   item (tab):  {id, title, text, inst:'guitarra'|'baixo'|'bateria', strings (baixo: 4|5), key:{pc,minor}, notes, phrases, createdAt, openedAt, practicedAt,
                  done:[frases dominadas], best:BPM, target:BPM, speed:%, sec:{pa,pb}|null}
    ex[assinatura]: {best, practicedAt}            (exercícios: assinatura = parâmetros)
    routine:        {date:'AAAA-MM-DD', id, done:[passos], streak, lastFull}
    settings:       preferências (tema, timbre, som...) */
 const KEY='tabreader.v1';
-const DEFAULT_SETTINGS={theme:'auto',timbre:'sd1',sd1:'Drive-III',sound:true,metro:false,countIn:true,
+const DEFAULT_SETTINGS={theme:'auto',timbre:'sd1',sd1:'Drive-III',baixo:'limpo',sound:true,metro:false,countIn:true,
   rest:1,spacing:'prop',range:'fit',ghost:true,loop:true};
 let data=blank(),saveT=0;
 let remote=null,uid=null;                         // nuvem: adaptador (js/nuvem.js) e usuário
@@ -81,9 +81,9 @@ export function setSetting(k,v){data.settings[k]=v;touchMeta();save();if(remote)
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 export const items=()=>data.items;
 export const getItem=id=>data.items.find(x=>x.id===id)||null;
-export function addItem({title,text,id}){
+export function addItem({title,text,id,inst}){
   const now=Date.now();
-  const it=normItem({id:id||newId(),title:title||'Tab sem nome',text,createdAt:now,openedAt:now});
+  const it=normItem({id:id||newId(),title:title||'Tab sem nome',text,createdAt:now,openedAt:now,...(inst?{inst}:{})});
   data.items.unshift(it);touchItem(it.id);save(true);return it;
 }
 export function updateItem(id,patch){const it=getItem(id);if(it){Object.assign(it,patch);touchItem(id);save();}return it;}
@@ -113,27 +113,28 @@ export function migrateLocal(){
 export function dismissLocal(){const l=readLocal();if(l){l.migratedTo=[...new Set([...(l.migratedTo||[]),uid])];writeLocal(l);}}
 
 /* ---------- exercícios ---------- */
-export const exSig=p=>[p.root,p.scale,p.pos,p.pattern,p.npb].join('-');
+export const exSig=p=>p.i==='baixo'?['baixo',p.root,p.kind,p.npb].join('-'):p.i==='bateria'?'bateria-'+p.k:[p.root,p.scale,p.pos,p.pattern,p.npb].join('-');
 export const exProgress=sig=>data.ex[sig]||{best:0,practicedAt:0};
 export function setExProgress(sig,patch){data.ex[sig]={...exProgress(sig),...patch};touchMeta();save();}
 
 /* ---------- rotina de hoje ---------- */
 export const today=()=>new Date().toISOString().slice(0,10);
+/* Uma rotina por instrumento no mesmo dia: data.routine = {date, ids:{[id]:[passos]}, streak, lastFull}
+   (o formato antigo {date,id,done} é convertido). Devolve {date,id,done,streak,lastFull}. */
 export function routineState(id){
-  const t=today();
-  if(!data.routine||data.routine.date!==t||data.routine.id!==id){
-    const prev=data.routine||{streak:0,lastFull:''};
-    data.routine={date:t,id,done:[],streak:prev.streak||0,lastFull:prev.lastFull||''};
-    touchMeta();save();
-  }
-  return data.routine;
+  const t=today();let r=data.routine;
+  if(r&&r.id&&!r.ids)r={date:r.date,ids:{[r.id]:r.done||[]},streak:r.streak||0,lastFull:r.lastFull||''};
+  if(!r||r.date!==t)r={date:t,ids:{},streak:r?r.streak||0:0,lastFull:r?r.lastFull||'':''};
+  data.routine=r;
+  if(!r.ids[id]){r.ids[id]=[];touchMeta();save();}
+  return {date:r.date,id,done:r.ids[id],streak:r.streak,lastFull:r.lastFull};
 }
 export function routineMark(id,stepIdx,total){
-  const r=routineState(id);
+  const r=routineState(id),R=data.routine;
   if(!r.done.includes(stepIdx))r.done.push(stepIdx);
-  if(r.done.length>=total&&r.lastFull!==r.date){   // rotina completa hoje: conta a sequência de dias
+  if(r.done.length>=total&&R.lastFull!==R.date){   // rotina completa hoje: conta a sequência de dias
     const y=new Date(Date.now()-864e5).toISOString().slice(0,10);
-    r.streak=r.lastFull===y?(r.streak||0)+1:1;r.lastFull=r.date;
+    R.streak=R.lastFull===y?(R.streak||0)+1:1;R.lastFull=R.date;
   }
-  touchMeta();save(true);return r;
+  touchMeta();save(true);return routineState(id);
 }

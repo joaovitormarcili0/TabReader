@@ -13,9 +13,11 @@ export function createNeck(svg){
   const isTonic=n=>C.showTonic&&pcOf(n)===C.key;
 
   /* c: {notes (as que definem a janela e as fantasmas), label:'fret'|'degree'|'name', key, scale,
-         showTonic, scalePcs (exercício: escala inteira em volta), range:'fit'|'full', ghost, exercise} */
+         showTonic, scalePcs (exercício: escala inteira em volta), range:'fit'|'full', ghost, exercise,
+         snames/tuning (baixo: 4 ou 5 cordas, mais grossas)} */
   function build(c){
     C=c;svg.innerHTML='';
+    const names=c.snames||SNAME,tun=c.tuning||TUNING,NS_=names.length,bass=NS_<6;
     const fr=c.notes.map(n=>n.fret);
     const maxF=fr.length?Math.max(...fr):12,minF=fr.length?Math.min(...fr):1;
     let lo,hi;
@@ -25,7 +27,7 @@ export function createNeck(svg){
     const start=Math.max(lo,1),nF=hi-start+1;
     // largura lógica menor em tela estreita: notas e números maiores no celular
     const W=Math.round(Math.min(720,Math.max(440,(svg.clientWidth||720)*1.3)));
-    const left=lo===0?64:44,right=W-12,sp=46,top=46,bottom=top+5*sp;
+    const left=lo===0?64:44,right=W-12,sp=bass?50:46,top=46,bottom=top+(NS_-1)*sp;
     const H=bottom+52,fw=(right-left)/nF;
     svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
     const k=Math.max(1,W/(svg.clientWidth||W)),fs=px=>Math.max(px,12*k);   // ~12 px reais em tela estreita
@@ -35,9 +37,9 @@ export function createNeck(svg){
     const cl=f=>Math.min(hi,Math.max(lo,f));
 
     el('rect',{x:left-8,y:top-26,width:right-left+16,height:bottom-top+52,class:'nk-bg'},svg);
-    for(let s=0;s<6;s++){
-      el('line',{x1:lo===0?left-40:left,y1:yS(s),x2:right,y2:yS(s),class:'nk-ink','stroke-width':(1+s*0.35).toFixed(2)},svg);
-      txt(svg,14,yS(s),SNAME[s],{class:'nk-lab','font-size':Math.min(fs(15),26),'text-anchor':'middle','dominant-baseline':'central'});
+    for(let s=0;s<NS_;s++){
+      el('line',{x1:lo===0?left-40:left,y1:yS(s),x2:right,y2:yS(s),class:'nk-ink','stroke-width':(bass?2.4+s*0.9:1+s*0.35).toFixed(2)},svg);
+      txt(svg,14,yS(s),names[s],{class:'nk-lab','font-size':Math.min(fs(15),26),'text-anchor':'middle','dominant-baseline':'central'});
     }
     for(let q=0;q<=nF;q++){
       const x=left+q*fw,nut=q===0&&start===1;
@@ -50,8 +52,8 @@ export function createNeck(svg){
     const lab=(g,x,y,s,size)=>txt(g,x,y,s,{'font-size':size*(String(s).length>2?0.8:1),'text-anchor':'middle','dominant-baseline':'central'});
     if(c.ghost&&c.scalePcs){                       // exercício: escala inteira em volta, tracejada
       const used=new Set(c.notes.map(n=>n.string+'|'+n.fret)),pcs=new Set(c.scalePcs);
-      for(let s=0;s<6;s++)for(let f=lo;f<=hi;f++){
-        const n={string:s,fret:f};if(!pcs.has(pcOf(n))||used.has(s+'|'+f))continue;
+      for(let s=0;s<NS_;s++)for(let f=lo;f<=hi;f++){
+        const n={string:s,fret:f,midi:tun[s]+f};if(!pcs.has(pcOf(n))||used.has(s+'|'+f))continue;
         const g=el('g',{class:'n-scale'+(isTonic(n)?' ton':'')},svg);
         el('circle',{cx:xF(f),cy:yS(s),r:r*0.7},g);lab(g,xF(f),yS(s),label(n),Math.max(r*0.62,10*k));
       }

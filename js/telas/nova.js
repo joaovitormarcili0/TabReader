@@ -1,19 +1,19 @@
 // TabReader · nova tab com prévia (#/nova)
-import {$,esc,attachGrip} from '../ui/dom.js';
-import {parseTab,findPhrases,isTabLine} from '../core/parser.js';
+import {$,esc,attachGrip,instGlyph,INST_NOME} from '../ui/dom.js';
+import {parseFor,isTabLine,isDrumLine,detectInstrument} from '../core/parser.js';
 import {detectKey} from '../core/teoria.js';
 import {EX_NOTE_PT} from '../core/gerador.js';
 import {DEMO_TAB} from '../dados/demo.js';
 import * as store from '../dados/store.js';
 
-let draft='';
+let draft='',forced=null;   // forced: instrumento escolhido pela pessoa (senão, o detectado)
 
 /* Linhas que parecem tab (têm hífens e barra) mas não foram entendidas. */
 function suspicious(text){
-  return text.replace(/\r/g,'').split('\n').filter(l=>(l.match(/-/g)||[]).length>=4&&/[|]/.test(l)&&!isTabLine(l));
+  return text.replace(/\r/g,'').split('\n').filter(l=>(l.match(/-/g)||[]).length>=4&&/[|]/.test(l)&&!isTabLine(l)&&!isDrumLine(l));
 }
 function guessTitle(text){
-  const l=text.replace(/\r/g,'').split('\n').map(s=>s.trim()).find(s=>s&&!isTabLine(s)&&!/^[-|:\s]+$/.test(s)&&s.length<=60);
+  const l=text.replace(/\r/g,'').split('\n').map(s=>s.trim()).find(s=>s&&!isTabLine(s)&&!isDrumLine(s)&&!/^[-|:\s]+$/.test(s)&&s.length<=60);
   return l||'Tab de '+new Date().toLocaleDateString('pt-BR');
 }
 
@@ -25,7 +25,7 @@ export function render(view){
     <div class="nova-grid">
       <div>
         <label class="sr-only" for="tab">Texto da tablatura</label>
-        <textarea class="area" id="tab" spellcheck="false" wrap="off" placeholder="Cole aqui a tab em ASCII (6 linhas: e B G D A E)&#10;&#10;e|-------5-7-----&#10;B|---5-8-----8---&#10;G|-5-----------7-&#10;D|---------------&#10;A|---------------&#10;E|---------------"></textarea>
+        <textarea class="area" id="tab" spellcheck="false" wrap="off" placeholder="Cole aqui a tab em ASCII: guitarra (e B G D A E), baixo (G D A E, ou com B) ou bateria (HH, SD, BD...)&#10;&#10;e|-------5-7-----&#10;B|---5-8-----8---&#10;G|-5-----------7-&#10;D|---------------&#10;A|---------------&#10;E|---------------"></textarea>
         <div class="grip" id="grip" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Altura da caixa da tablatura" title="Arraste para aumentar ou diminuir"><span></span></div>
         <div class="row" style="margin-top:12px">
           <label class="btn">Abrir .txt<input type="file" id="file" accept=".txt,text/plain" hidden></label>
@@ -34,10 +34,11 @@ export function render(view){
       </div>
       <aside class="preview" aria-live="polite">
         <span class="label">Prévia</span>
+        <div id="inst"></div>
         <ul class="checks" id="checks"></ul>
         <label class="field"><span class="label">Nome</span><input class="input" id="title" maxlength="80"></label>
         <button class="btn primary big wide" id="save" disabled>Salvar e abrir →</button>
-        <p class="small muted">A tab fica salva só neste navegador.</p>
+        <p class="small muted">${store.isCloud()?'A tab fica salva na sua conta.':'A tab fica salva só neste navegador.'}</p>
       </aside>
     </div>
   </div>`;
@@ -46,14 +47,27 @@ export function render(view){
   attachGrip(ta,$('#grip',view),'tabHeight');
   function check(){
     draft=ta.value;
-    const r=parseTab(ta.value),bad=suspicious(ta.value);
+    const det=detectInstrument(ta.value),inst=forced||det.inst;
+    const r=parseFor(ta.value,inst),bad=inst==='bateria'?[]:suspicious(ta.value),empty=!ta.value.trim();
     const li=(ok,s)=>`<li class="${ok===true?'ok':ok===false?'bad':'info'}">${s}</li>`;
+    const nome=inst==='baixo'?`Baixo de ${r.strings} cordas`:INST_NOME[inst];
+    const quem=inst==='bateria'?(r.blocks[0]?r.blocks[0].pieces.filter(Boolean).join(' · '):''):(r.snames||[]).slice().reverse().join(' ');
+    $('#inst',view).innerHTML=empty?'':`<div class="inst-det">${instGlyph(inst,30)}<div><b>${nome}</b><span class="small muted">${forced?'escolhido por você':'detectado'}${quem?' · '+esc(quem):''}</span></div></div>
+      <div class="seg inst-pick" role="group" aria-label="Instrumento" data-seg="instPick">${['guitarra','baixo','bateria'].map(k=>`<button type="button" data-v="${k}" aria-pressed="${inst===k}">${INST_NOME[k]}</button>`).join('')}</div>`;
+    const pick=$('[data-seg="instPick"]',view);
+    if(pick)pick.onclick=e=>{const b=e.target.closest('button[data-v]');if(!b)return;forced=b.dataset.v===det.inst?null:b.dataset.v;check();};
     let h='';
-    if(!ta.value.trim())h=li(null,'Cole uma tab em ASCII, abra um .txt ou use o exemplo.');
-    else if(!r.steps.length)h=li(false,'Não encontrei notas. Cada trecho precisa das 6 linhas (e B G D A E), por exemplo <code>e|--5-7--|</code>.');
-    else{
-      const n=r.steps.reduce((s,x)=>s+x.notes.length,0),ph=findPhrases(r.steps,r.bars,r.staveStarts),k=detectKey(r.steps);
-      h=li(true,`${r.staves} ${r.staves===1?'trecho':'trechos'} de 6 linhas`)+li(true,`${n} notas em ${ph.length} ${ph.length===1?'frase':'frases'}`)+
+    if(empty)h=li(null,'Cole uma tab em ASCII, abra um .txt ou use o exemplo.');
+    else if(!r.steps.length)h=li(false,inst==='bateria'?'Não encontrei batidas. Use uma linha por peça, por exemplo <code>HH|x-x-x-x-|</code> e <code>SD|----o---|</code>.'
+      :inst==='baixo'?'Não encontrei notas. Cada trecho precisa das 4 linhas (G D A E) ou 5 (com B), por exemplo <code>E|--5-7--|</code>.'
+      :'Não encontrei notas. Cada trecho precisa das 6 linhas (e B G D A E), por exemplo <code>e|--5-7--|</code>.');
+    else if(inst==='bateria'){
+      const n=r.steps.reduce((s,x)=>s+x.notes.length,0),ph=r.phrases.length,hands=r.steps.some(s=>s.notes.some(x=>x.hand));
+      h=li(true,`${r.staves} ${r.staves===1?'trecho':'trechos'} com ${r.blocks[0].pieces.filter(Boolean).length} peças`)+li(true,`${n} batidas em ${ph} ${ph===1?'compasso':'compassos'}`)+
+        li(null,hands?'Mãos indicadas na tab (D/E)':'Mãos sugeridas pelo TabReader');
+    }else{
+      const n=r.steps.reduce((s,x)=>s+x.notes.length,0),ph=r.phrases,k=detectKey(r.steps);
+      h=li(true,`${r.staves} ${r.staves===1?'trecho':'trechos'} de ${r.strings} linhas`)+li(true,`${n} notas em ${ph.length} ${ph.length===1?'frase':'frases'}`)+
         li(null,`Tom provável: ${EX_NOTE_PT[k.pc]} ${k.minor?'menor':'maior'}`)+(r.bars.length?li(null,`${r.bars.length} barras de compasso`):'');
     }
     if(bad.length)h+=li(false,`${bad.length} ${bad.length===1?'linha parecida com tab não foi entendida':'linhas parecidas com tab não foram entendidas'}: <code>${esc(bad[0].slice(0,40))}</code>`);
@@ -61,17 +75,18 @@ export function render(view){
     save.disabled=!r.steps.length;
     if(!titleTouched)title.value=ta.value.trim()?guessTitle(ta.value):'';
   }
-  ta.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(check,120);});
+  ta.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{forced=null;check();},120);});
   title.addEventListener('input',()=>{titleTouched=true;});
-  $('#demo',view).onclick=()=>{ta.value=DEMO_TAB;titleTouched=true;title.value='Exemplo do TabReader';check();};
+  $('#demo',view).onclick=()=>{ta.value=DEMO_TAB;forced=null;titleTouched=true;title.value='Exemplo do TabReader';check();};
   $('#file',view).onchange=e=>{
     const f=e.target.files[0];if(!f)return;
-    const rd=new FileReader();rd.onload=()=>{ta.value=String(rd.result);titleTouched=true;title.value=f.name.replace(/\.txt$/i,'').slice(0,80);check();};rd.readAsText(f);
+    const rd=new FileReader();rd.onload=()=>{ta.value=String(rd.result);forced=null;titleTouched=true;title.value=f.name.replace(/\.txt$/i,'').slice(0,80);check();};rd.readAsText(f);
   };
   const submit=()=>{
     if(save.disabled)return;
-    const it=store.addItem({title:title.value.trim()||guessTitle(ta.value),text:ta.value});
-    draft='';location.hash='#/tocar/'+encodeURIComponent(it.id);
+    const inst=forced||detectInstrument(ta.value).inst;
+    const it=store.addItem({title:title.value.trim()||guessTitle(ta.value),text:ta.value,inst});
+    draft='';forced=null;location.hash='#/tocar/'+encodeURIComponent(it.id);
   };
   save.onclick=submit;
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();submit();}});

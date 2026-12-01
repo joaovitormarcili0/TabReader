@@ -1,10 +1,13 @@
 // TabReader · Minhas tabs (#/tabs)
-import {$,esc,ago,shapeSvg,coverOf,toast} from '../ui/dom.js';
+import {$,esc,ago,shapeSvg,toast,instGlyph,INST_NOME} from '../ui/dom.js';
+import {detectInstrument} from '../core/parser.js';
 import {EX_NOTE_PT} from '../core/gerador.js';
 import * as store from '../dados/store.js';
 
 const ST={dom:['dom','DOMINADA'],and:['and','EM ANDAMENTO'],nov:['nov','NOVA']};
-let filter='all',sort='recent',query='';
+let filter='all',sort='recent',query='',instF='all';
+const IC=new WeakMap();                         // instrumento detectado das tabs antigas (sem o campo inst)
+const instOf=it=>it.inst||(IC.has(it)?IC.get(it):(IC.set(it,detectInstrument(it.text||'').inst),IC.get(it)));
 
 const keyName=k=>k?EX_NOTE_PT[k.pc]+(k.minor?' menor':' maior'):'';
 function prog(it,cls){
@@ -28,6 +31,7 @@ export function render(view){
     </div>
     <div id="migrate"></div>
     <div id="resume"></div>
+    <div id="instF"></div>
     <div class="tabs" role="group" aria-label="Filtrar" id="filters"></div>
     <div id="list"></div>
   </div>`;
@@ -37,7 +41,12 @@ export function render(view){
     $('#migrate',view).innerHTML=pending.length?`<div class="notice migrate" role="note">
       <span><b>${pending.length} ${pending.length===1?'tab salva':'tabs salvas'} só neste navegador.</b> Leve para a sua conta para ter em qualquer aparelho.</span>
       <span class="row"><button class="btn primary" type="button" data-mig="sim">Levar para a minha conta</button><button class="btn ghost" type="button" data-mig="nao">Agora não</button></span></div>`:'';
-    const items=store.items();
+    const every=store.items(),insts=new Set(every.map(instOf));
+    if(insts.size<2)instF='all';
+    $('#instF',view).innerHTML=insts.size<2?'':`<div class="seg inst-seg" role="group" aria-label="Instrumento" data-seg="instF">`+
+      [['all','Todos'],...['guitarra','baixo','bateria'].filter(k=>insts.has(k)).map(k=>[k,INST_NOME[k]])].map(([k,t])=>
+        `<button type="button" data-v="${k}" aria-pressed="${instF===k}">${k==='all'?'':instGlyph(k,18)}${t}<em>${k==='all'?every.length:every.filter(it=>instOf(it)===k).length}</em></button>`).join('')+'</div>';
+    const items=every.filter(it=>instF==='all'||instOf(it)===instF);
     const c={all:items.length,and:0,dom:0,nov:0};items.forEach(it=>c[store.statusOf(it)]++);
     $('#summary',view).textContent=items.length?`${items.length} ${items.length===1?'tab':'tabs'} · ${c.and} em andamento · ${c.dom} ${c.dom===1?'dominada':'dominadas'}`:'Nenhuma tab ainda';
     $('#filters',view).innerHTML=[['all','Todas'],['and','Em andamento'],['dom','Dominadas'],['nov','Novas']]
@@ -57,9 +66,10 @@ export function render(view){
       :!list.length?'<p class="muted empty-s">Nada encontrado com esse filtro.</p>'
       :`<div class="lrow lrow-h" aria-hidden="true"><span>Tab</span><span>Progresso por frase</span><span>Estado</span><span>Melhor tempo</span><span>Aberta</span><span></span></div>`+
       list.map(it=>{
-        const cv=coverOf(it.id),[cls,lab]=ST[store.statusOf(it)];
-        return `<div class="lrow"><a class="l-name" href="#/tocar/${encodeURIComponent(it.id)}">${shapeSvg(cv.shape,34,cv.color)}
-          <span><b>${esc(it.title)}</b><small>${it.notes?it.notes+' notas · '+it.phrases+' frases':'ainda não aberta'}${it.key?' · '+keyName(it.key):''}</small></span></a>
+        const [cls,lab]=ST[store.statusOf(it)],ins=instOf(it),drum=ins==='bateria';
+        const what=ins==='baixo'?`Baixo${it.strings?' '+it.strings+' cordas':''} · `:drum?'Bateria · ':'';
+        return `<div class="lrow"><a class="l-name" href="#/tocar/${encodeURIComponent(it.id)}"><span class="l-ins" title="${INST_NOME[ins]}">${instGlyph(ins,30)}</span>
+          <span><b>${esc(it.title)}</b><small>${what}${it.notes?it.notes+(drum?' batidas · '+it.phrases+' compassos':' notas · '+it.phrases+' frases'):'ainda não aberta'}${it.key&&!drum?' · '+keyName(it.key):''}</small></span></a>
           <span class="l-prog">${prog(it,'mini')}<small>${it.phrases?it.done.length+'/'+it.phrases:'—'}</small></span>
           <span><span class="st ${cls}">${lab}</span></span>
           <span class="l-bpm">${it.best?`<b>${it.best}</b> / ${it.target}`:'—'}</span>
@@ -75,6 +85,7 @@ export function render(view){
     draw();
   });
   $('#filters',view).addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;draw();}});
+  $('#instF',view).addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){instF=b.dataset.v;draw();}});
   $('#q',view).addEventListener('input',e=>{query=e.target.value;draw();});
   $('#sort',view).addEventListener('change',e=>{sort=e.target.value;draw();});
   $('#list',view).addEventListener('click',e=>{

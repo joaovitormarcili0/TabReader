@@ -3,6 +3,8 @@
    (Wake Lock) quando o navegador permite. Usa a mesma sessão da sala de prática. */
 import {$,esc,toast} from '../ui/dom.js';
 import {createNeck} from '../ui/braco.js';
+import {createDrums,lanesOf,PIECE_NAME} from '../ui/bateria.js';
+import {limbsOf} from '../core/parser.js';
 import {SNAME} from '../core/teoria.js';
 import * as store from '../dados/store.js';
 import * as player from '../player.js';
@@ -14,7 +16,7 @@ const PAUSE='<svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="true">
 export function render(view,sub){
   const ctx=sess.open(sub);
   if(!ctx){location.hash='#/tabs';return;}
-  const S=store.settings(),P=player.P;
+  const S=store.settings(),P=player.P,drum=ctx.inst==='bateria',SN=ctx.snames||SNAME;
   view.innerHTML=`
   <div class="palco">
     <div class="p-top">
@@ -23,7 +25,7 @@ export function render(view,sub){
       <div class="beats" id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="p-main">
-      <div class="p-neck"><svg id="pNeck" class="neck" role="img" aria-label="Braço da guitarra"></svg><div class="p-count" id="pCount" hidden></div></div>
+      <div class="p-neck"><svg id="pNeck" class="${drum?'dgrid':'neck'}" role="img" aria-label="${drum?'Grade da bateria':ctx.inst==='baixo'?'Braço do baixo':'Braço da guitarra'}"></svg><div class="p-count" id="pCount" hidden></div></div>
       <aside class="p-side">
         <div class="p-bpm"><b id="pBpm"></b><span id="pBpmS"></span></div>
         <div class="p-pm"><button class="icon-btn" id="pMinus" aria-label="Mais devagar (−5%)">−</button><button class="icon-btn" id="pPlus" aria-label="Mais rápido (+5%)">+</button></div>
@@ -33,23 +35,29 @@ export function render(view,sub){
     <div class="p-foot"><div class="p-next" id="pNext"></div><button class="btn" id="pFs">Tela cheia</button></div>
     <p class="p-rotate">Gire o celular para deitar a tela.</p>
   </div>`;
-  const neckSvg=$('#pNeck',view),neck=createNeck(neckSvg),cnt=$('#pCount',view),bPlay=$('#pPlay',view);
+  const neckSvg=$('#pNeck',view),neck=drum?null:createNeck(neckSvg),drums=drum?createDrums(neckSvg,null):null,cnt=$('#pCount',view),bPlay=$('#pPlay',view);
   function build(){
-    const notes=(P.sec?P.steps.slice(P.sec.a,P.sec.b+1):P.steps).flatMap(s=>s.notes);
-    neck.build({notes,label:ctx.label,key:ctx.key,scale:ctx.scale,showTonic:ctx.kind==='ex'||ctx.label==='degree',
-      scalePcs:null,range:S.range,ghost:S.ghost,exercise:ctx.kind==='ex'});
+    if(drum)drums.build({steps:P.steps,lanes:lanesOf(P.steps),cpb:P.cpb,len:P.endT,pos:()=>P.pos,playing:()=>P.playing});
+    else{
+      const notes=(P.sec?P.steps.slice(P.sec.a,P.sec.b+1):P.steps).flatMap(s=>s.notes);
+      neck.build({notes,label:ctx.label,key:ctx.key,scale:ctx.scale,showTonic:ctx.kind==='ex'||ctx.label==='degree',
+        scalePcs:null,range:S.range,ghost:S.ghost,exercise:ctx.kind==='ex',snames:ctx.snames,tuning:ctx.tuning});
+    }
     if(P.idx>=0&&!player.counting())step(P.idx);
   }
   function step(i){
     cnt.hidden=true;
-    neck.render(i,{steps:P.steps,a:player.secA(),b:player.secB(),loop:S.loop&&!!P.sec});
+    if(drum)drums.render(i);else neck.render(i,{steps:P.steps,a:player.secA(),b:player.secB(),loop:S.loop&&!!P.sec});
     const out=[];for(let k=i+1;k<=player.secB()&&out.length<4;k++)out.push(P.steps[k]);
-    $('#pNext',view).innerHTML='<em>A SEGUIR</em>'+out.map((s,j)=>`<span class="${j?'':'n1'}">${s.notes.map(n=>SNAME[n.string]+n.fret+' · '+esc(neck.label(n))).join(' + ')}</span>`).join('');
+    const lab=s=>{if(drum){const L=limbsOf(s.notes);return s.notes.map((n,k)=>n.piece+' '+L[k]).join(' + ');}
+      return s.notes.map(n=>SN[n.string]+n.fret+' · '+esc(neck.label(n))).join(' + ');};
+    $('#pNext',view).innerHTML='<em>A SEGUIR</em>'+out.map((s,j)=>`<span class="${j?'':'n1'}">${lab(s)}</span>`).join('');
   }
-  function count(n){neck.renderCount(P.steps[player.secA()].notes);cnt.textContent=n;cnt.hidden=false;}
+  function count(n){if(drum)drums.renderCount();else neck.renderCount(P.steps[player.secA()].notes);cnt.textContent=n;cnt.hidden=false;}
   function phr(){
     const sec=P.sec;
-    $('#pPhr',view).innerHTML=(sec?`<b>${sec.pa===sec.pb?'Frase '+(sec.pa+1):'Frases '+(sec.pa+1)+'–'+(sec.pb+1)}</b>`:'<b>Solo inteiro</b>')+` ${ctx.speed}%`;
+    const u=drum?['Compasso','Compassos']:['Frase','Frases'];
+    $('#pPhr',view).innerHTML=(sec?`<b>${sec.pa===sec.pb?u[0]+' '+(sec.pa+1):u[1]+' '+(sec.pa+1)+'–'+(sec.pb+1)}</b>`:`<b>${ctx.inst==='guitarra'?'Solo inteiro':'Tab inteira'}</b>`)+` ${ctx.speed}%`;
   }
   const speed=()=>{$('#pBpm',view).textContent=sess.bpm();$('#pBpmS',view).textContent=`BPM · meta ${ctx.target}`;phr();};
   const icon=()=>{bPlay.innerHTML=P.playing?PAUSE:PLAY;bPlay.setAttribute('aria-label',P.playing?'Pausar':'Tocar');};
@@ -90,7 +98,7 @@ export function render(view,sub){
   build();speed();icon();
   if(P.idx>=0)step(P.idx);
   return ()=>{
-    off();cancelAnimationFrame(raf);document.removeEventListener('keydown',onKey);window.removeEventListener('resize',onResize);
+    off();cancelAnimationFrame(raf);if(drums)drums.destroy();document.removeEventListener('keydown',onKey);window.removeEventListener('resize',onResize);
     document.removeEventListener('visibilitychange',onVis);if(lock)lock.release().catch(()=>{});
     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
   };

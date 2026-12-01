@@ -1,15 +1,15 @@
 # TabReader — documentação ponta a ponta (v2)
 
-30/11/2026 · @João Vitor
+30/11/2026 · atualizado em 01/12/2026 (baixo e bateria) · @João Vitor
 
 ## Resumo
 
-O TabReader lê uma tablatura de guitarra em ASCII e mostra cada nota acendendo num braço, corda por corda e casa por casa, com som de guitarra (corda física + captura NAM de um pedal Boss SD-1). Ajuda a estudar solos por frases (loop, contagem, respiro, velocidade) e gera exercícios de escalas.
+O TabReader lê uma tablatura em ASCII de **guitarra, baixo (4 ou 5 cordas) ou bateria** e mostra cada nota acendendo: num braço, corda por corda e casa por casa, ou, na bateria, numa grade de peças com um mini kit que mostra a mão ou o pé. Toca com som de corda física (guitarra com captura NAM de um Boss SD-1; baixo limpo ou com drive) ou bateria sintetizada. Ajuda a estudar por frases (loop, contagem, respiro, velocidade) e gera exercícios para os três instrumentos.
 
 | Item | Detalhe |
 | --- | --- |
-| Versão | **v2 (revamp)**, na branch `revamp`. A `main` e o site no ar ainda são a v1 |
-| Site (v1) | https://joaovitormarcili0.github.io/TabReader/ — só muda quando o usuário pedir |
+| Versão | **v2** + baixo e bateria, publicada na `main` |
+| Site | https://joaovitormarcili0.github.io/TabReader/ — só muda quando o usuário pedir |
 | Código | https://github.com/joaovitormarcili0/TabReader |
 | Stack | HTML, CSS e JavaScript puros em **módulos ES, sem build e sem dependências**; SVG para o braço; Web Audio + AudioWorklet para o som |
 | Rodar localmente | `python -m http.server 8765 --bind 127.0.0.1` (ou `npm run serve`) e abrir `http://localhost:8765/` |
@@ -45,6 +45,23 @@ Decisões do usuário (30/11/2026): **login obrigatório**, com **e-mail/senha e
 - **Passo a passo para criar o projeto**: [docs/firebase.md](docs/firebase.md).
 - O SDK do Firebase (10.12.2) vem do CDN do Google (`gstatic.com`), carregado só quando há configuração. É a única dependência externa do app.
 
+## Instrumentos: guitarra, baixo e bateria
+
+Um app só; o que muda é a **vista do instrumento**. Biblioteca, sala de prática, frases, loop, velocidade, Palco e progresso são os mesmos.
+
+| | Guitarra | Baixo | Bateria |
+| --- | --- | --- | --- |
+| Tab | 6 linhas (e B G D A E) | 4 (G D A E) ou 5 (com B) | uma linha por peça: `CC RD HH SD T1 T2 FT BD` (aceita `C H S B K`...), `x`/`X` prato, `o`/`O` tambor, `g` fantasma, `f` flam; linha de mãos opcional sem nome (`  |DEDE|`, D/E ou R/L) |
+| Vista | braço minimalista | o mesmo braço, cordas mais grossas | grade de raias + mini kit visto de cima |
+| Som | Boss SD-1 ou limpa | Baixo limpo ou Baixo com drive | Bateria acústica (sintetizada) |
+| Unidade de estudo | frase | frase | compasso |
+| Exercícios | escalas, técnica, velocidade | linhas (fundamental e quinta, oitavas, walking), arpejos e escalas | rudimentos, grooves, viradas |
+
+- **Qual instrumento**: `detectInstrument` olha as linhas da tab (peças de bateria; trechos de 6, 5 ou 4 linhas). Na nova tab a prévia mostra o detectado e deixa trocar; o item guarda `inst` (tabs antigas sem o campo são detectadas ao abrir).
+- **Identidade**: o vermelho continua só para ação e "tocando". Cada instrumento tem um símbolo geométrico — 6 linhas finas, 4 linhas grossas, kit de círculos — usado em Minhas tabs (filtro Todos · Guitarra · Baixo · Bateria, quando há mais de um), em Exercícios (seletor no topo) e na nova tab. A etiqueta da sala diz `TAB · BAIXO 5`, `EXERCÍCIO · BATERIA`...
+- **Bateria**: um caractere = uma semicolcheia (4 por tempo; ajustável em "Colunas por tempo") e as barras `|` não contam tempo, então o ritmo é exato, pausas inclusive; a repetição fecha no fim do compasso. A grade mostra 2 compassos (1 no celular), a contagem `1 e & a` e uma linha que acompanha o tempo. Membro: a linha de mãos manda; senão chimbal/pratos na mão direita, caixa na esquerda, tons na direita, bumbo no pé direito (`limbsOf`).
+- Protótipos: `prototipos/instrumentos-sala.html`, `instrumentos-telas.html` e `instrumentos-navegavel.html` (navegável).
+
 ## Fluxo do usuário
 
 1. **Chegada (`#/`)** — pública: sem login mostra "Criar conta grátis" e "Entrar"; com login, promessa ("Cole uma tablatura. Veja e ouça corda por corda."), duas ações (Abrir uma tab · Praticar escalas), "como funciona" em 3 passos e, se houver, "Continuar de onde parou".
@@ -67,13 +84,13 @@ js/   main.js              ← login obrigatório, rotas, navegação, menu da c
       sessao.js            ← o que está aberto (tab ou exercício), tempo-alvo, velocidade, progresso
       player.js            ← reprodução: tempo, trechos, loop, contagem, respiro, metrônomo (sem DOM)
       tema.js              ← claro / escuro / automático
-      core/  parser.js  gerador.js  teoria.js          ← sem DOM, testados no Node
-      audio/ motor.js (corda física, timbres, metrônomo) · nam.js (rede neural do pedal)
+      core/  parser.js (+ baixo, bateria, detecção) · gerador.js · baixo.js · bateria.js · teoria.js  ← sem DOM, testados no Node
+      audio/ motor.js (corda física, timbres, baixo, bateria, metrônomo) · nam.js (rede neural do pedal) · bateria.js (síntese das peças)
       dados/ store.js (biblioteca e preferências) · rotinas.js · demo.js · sd1.js · ir-ac30.js
-      ui/    dom.js (utilitários) · braco.js (braço em SVG)
+      ui/    dom.js (utilitários, símbolos dos instrumentos) · braco.js (braço em SVG) · bateria.js (grade + kit)
       telas/ chegada.js · entrar.js · biblioteca.js · nova.js · sala.js · palco.js · exercicios.js
 assets/ logo.webp · icone.svg · fontes/ (Jost, Inter, JetBrains Mono — SIL OFL)
-tests/  parser · gerador · nam (+ fixtures/nam-sd1.json) · store (nuvem falsa)
+tests/  parser · gerador · nam (+ fixtures/nam-sd1.json) · store (nuvem falsa) · instrumentos (baixo e bateria)
 firestore.rules            ← regras de segurança do Firestore
 docs/firebase.md           ← passo a passo do Firebase
 prototipos/                ← referências de design (HTML estático)
@@ -106,10 +123,11 @@ Referência visual completa: `prototipos/design-system.html` (abre com a chave C
 - Cores só por classes CSS (`.nk-*`, `.n-*`), então o braço segue o tema sem redesenhar.
 - Janela: ajustada às notas do trecho (com 3 casas de folga nos exercícios) ou braço completo.
 - Celular: largura lógica entre 440 e 720 conforme a tela (notas e números maiores em tela estreita); textos com no mínimo ~10–12 px reais.
+- Baixo: `snames`/`tuning` com 4 ou 5 cordas; cordas mais grossas e um pouco mais espaçadas.
 
 ## Parser e frases (`js/core/parser.js`)
 
-Mesmo parser da v1 (detalhes em `docs/historico-v1.md`): trechos de 6 linhas, casas de dois dígitos, técnicas `h p / \ s b r ~`, barras de compasso (`|` ou `:` na mesma coluna em 4+ linhas) e frases automáticas (`findPhrases`: corta em linhas da tab e pausas longas, divide frases com mais de 12 notas — de preferência numa barra —, junta as com menos de 3). **Novo na v2**: `parseTab` devolve também `blocks` (texto original e prefixo de cada linha), usado pelo cursor da tab em texto.
+Mesmo parser da v1 (detalhes em `docs/historico-v1.md`): trechos de 6 linhas, casas de dois dígitos, técnicas `h p / \ s b r ~`, barras de compasso (`|` ou `:` na mesma coluna em 4+ linhas) e frases automáticas (`findPhrases`: corta em linhas da tab e pausas longas, divide frases com mais de 12 notas — de preferência numa barra —, junta as com menos de 3). **Novo na v2**: `parseTab` devolve também `blocks` (texto original e prefixo de cada linha), usado pelo cursor da tab em texto. **Baixo e bateria**: `parseTab(texto, {strings, tuning})` lê trechos de 4/5 linhas e dá `midi` a cada nota; `parseDrumTab` lê a bateria (passos com `cc`/`blk` para o cursor e `len` = duração total); `drumPhrases` faz um compasso por frase; `parseFor(texto, inst)` escolhe o caminho certo.
 
 ## Reprodução (`js/player.js` e `js/sessao.js`)
 
@@ -128,6 +146,9 @@ Detalhes de síntese e validação em `docs/historico-v1.md` (seções Áudio e 
 - **Corda física** (Karplus-Strong estendido): palhetada triangular + raspada, dois planos de vibração, afinação exata (≤ 0,1 cent), captador magnético com posição e ressonância, 3 variações por nota, força ±12%.
 - **Timbres**: **Boss SD-1** (padrão; captura NAM em AudioWorklet → amp estilo Vox limpo → IR AC30 2x12 Greenback → delay/reverb; 9 modos: Boost I–III, Drive I–VI) e **Guitarra limpa**.
 - Sem AudioWorklet (contexto não seguro), a rede roda num ScriptProcessor; enquanto carrega, um drive provisório; nunca fica mudo.
+- **Baixo**: a mesma corda física com dedos (ataque macio, perto do braço, sustentação longa), afinação G D A E (B = MIDI 23); **Baixo limpo** (equalização de amp de baixo + compressor) ou **Baixo com drive** (grave limpo + médios saturados, em paralelo).
+- **Bateria** (`audio/bateria.js`, sem DOM): bumbo e tons = seno com queda de afinação + estalo; caixa = pele + esteira; chimbal (fechado, aberto, de pé), prato e condução = ondas quadradas "metálicas" + ruído. 3 variações por peça, fantasma a 25%, acento a 100%, flam, chimbal novo corta o anterior.
+- Volumes conferidos em render offline: guitarra limpa, baixo limpo, baixo com drive e bateria com RMS ~0,12.
 - **Equivalência com a v1**: a extração do motor foi conferida renderizando a tab de exemplo com o código antigo e o novo (mesma semente aleatória): diferença máxima < 1e-5 nos dois timbres.
 
 ## Exercícios (`js/core/gerador.js`, `js/telas/exercicios.js`, `js/dados/rotinas.js`)
@@ -137,19 +158,22 @@ Detalhes de síntese e validação em `docs/historico-v1.md` (seções Áudio e 
 - **Por objetivo** (`OBJETIVOS`): Escalas, Técnica (inclui "Todas as posições"), Velocidade (abre com treino progressivo). "Bends até a nota" e "Desafio do minuto" aparecem como "em breve".
 - **Monte o seu**: tom (12 botões), escala (segmentado + menu de modos), padrão, ritmo, repetições e prévia com o mini-braço da posição (tônica em vermelho), notas com graus e duração estimada.
 - Exercícios não entram em Minhas tabs; o progresso (melhor BPM) é guardado pela assinatura dos parâmetros.
+- **Baixo** (`core/baixo.js`): 8 exercícios em qualquer tom — fundamental e quinta, oitavas e walking sobre I–IV–V–I (um compasso por acorde, fundamentais nas cordas E/A perto da tônica), arpejos menor e maior, pentatônicas menor e maior, escala maior —, numa caixa de 5 casas; semínimas ou colcheias. Rotinas `ROTINAS_BAIXO`, objetivos `OBJETIVOS_BAIXO`, "Monte o seu" com prévia no braço do baixo.
+- **Bateria** (`core/bateria.js`): rudimentos (toque simples, duplo, paradiddle, acentos — com as mãos), grooves (rock, rock em semicolcheias, funk, disco, bossa) e viradas (1 e 2 tempos, pelos tons). Rotinas `ROTINAS_BATERIA`, objetivos `OBJETIVOS_BATERIA`.
+- Rota: `#/exercicio?i=baixo&r=9&k=raizquinta&n=1&x=2` e `#/exercicio?i=bateria&k=paradiddle&x=2` (sem `i` = guitarra). O instrumento escolhido fica nas preferências (`exInst`).
 
 ## Palco (`js/telas/palco.js`)
 
-Celular deitado: braço grande; BPM grande com − / + (5%); pausar de 96 px; bolinhas de tempo (acento no 1º); trecho e velocidade no topo; fila "a seguir" com as próximas notas; número gigante na contagem. Entra em tela cheia ao vir da sala (gesto do usuário) ou pelo botão "Tela cheia"; tenta travar em paisagem; mantém a **tela acesa** (Wake Lock) enquanto aberto. Em pé, empilha os controles e mostra "Gire o celular".
+Celular deitado: braço grande (na bateria, a grade; a fila "a seguir" mostra peça e membro); BPM grande com − / + (5%); pausar de 96 px; bolinhas de tempo (acento no 1º); trecho e velocidade no topo; fila "a seguir" com as próximas notas; número gigante na contagem. Entra em tela cheia ao vir da sala (gesto do usuário) ou pelo botão "Tela cheia"; tenta travar em paisagem; mantém a **tela acesa** (Wake Lock) enquanto aberto. Em pé, empilha os controles e mostra "Gire o celular".
 
 ## Dados (`js/dados/store.js`)
 
 Depois do login, tudo na **conta** (Firestore, ver "Contas e nuvem"); no modo local de desenvolvimento, em `localStorage` (`tabreader.v1`). Mesmo modelo nos dois:
 
-- `items`: tabs (`id, title, text, key, notes, phrases, createdAt, openedAt, practicedAt, done[], best, target, speed, sec`). Estado: Nova (nunca praticada), Em andamento, Dominada (todas as frases).
+- `items`: tabs (`id, title, text, inst, strings, key, notes, phrases, createdAt, openedAt, practicedAt, done[], best, target, speed, sec`). Estado: Nova (nunca praticada), Em andamento, Dominada (todas as frases).
 - `ex`: progresso dos exercícios por assinatura (`raiz-escala-posição-padrão-ritmo`).
-- `routine`: rotina do dia (data, passos feitos, sequência).
-- `settings`: tema, timbre, modo do SD-1, som, metrônomo, contagem, respiro, loop, espaçamento, braço, notas do trecho.
+- `routine`: rotina do dia (data, passos feitos de cada rotina — uma por instrumento —, sequência).
+- `settings`: tema, timbre, modo do SD-1, timbre do baixo, instrumento dos exercícios, som, metrônomo, contagem, respiro, loop, espaçamento, braço, notas do trecho.
 - Migração: a "última tab" da v1 (`lastTab`) vira um item "Última tab (versão anterior)".
 - Na conta, as tabs e o progresso aparecem em qualquer aparelho.
 
@@ -166,6 +190,8 @@ Botões e alvos com 44 px ou mais (96 px no Palco); contorno de foco visível; "
 | Rede NAM vs biblioteca oficial `neural-amp-modeler` 0.13 (Drive III e Boost I) | `tests/nam.test.mjs` + `tests/fixtures/nam-sd1.json` | diferença < 1e-5 |
 | Som da v2 vs v1 (render offline, mesma semente) | navegador, `localhost` | < 1e-5 |
 | Fluxo completo no navegador: nova tab → sala → tocar → frase → dominada → ajustes → palco → biblioteca; rotina; objetivo com progressivo (60 → 65 → 70%); monte o seu | navegador do app, `localhost` | sem erros |
+| Baixo e bateria: detecção, baixo de 5 cordas, ritmo exato da bateria, mãos e membros, 192 exercícios de baixo relidos iguais, exercícios de bateria, sons finitos | `tests/instrumentos.test.mjs` | ok |
+| Baixo e bateria no navegador (modo local): biblioteca com filtro, nova tab com detecção e troca, sala do baixo e da bateria tocando, exercícios dos 3 instrumentos, Palco 844×390, celular 375 px | navegador do app | sem erros |
 | Armazenamento na conta com nuvem falsa: carregar, gravar só o que mudou, excluir, tentar de novo após falha, migrar tabs do navegador uma vez | `tests/store.test.mjs` | ok |
 | Login sem Firebase: chegada pública, rota protegida → login, abas, validação, mostrar senha, modo local, menu da conta, sair | navegador do app | sem erros |
 | Celular 375 px (todas as telas) e Palco 844×390 | navegador do app | sem rolagem lateral; textos do braço ≥ 10 px |
@@ -173,9 +199,8 @@ Botões e alvos com 44 px ou mais (96 px no Palco); contorno de foco visível; "
 
 ## Pendências e próximos passos
 
-0. **Criar o projeto no Firebase** (usuário, seguindo `docs/firebase.md`) e colar a configuração em `js/firebase-config.js`; depois testar criar conta, entrar, Google, esqueci a senha, salvar e abrir em outro aparelho.
 1. **Testar em celular real** (Android e iPhone): som do SD-1, tela acesa, tela cheia e desempenho.
-2. **Publicar a v2** (juntar `revamp` na `main`) — **só quando o usuário pedir**. O GitHub Pages guarda arquivos em cache por ~10 min; logo após publicar, um recarregamento pode misturar versões.
+2. Ouvir baixo e bateria em fones/caixas reais e ajustar timbres; bateria: shuffle (tercinas), mais grooves e viradas.
 3. Exercícios: bends até a nota, desafio do minuto, digitação (dedos), bordão da tônica.
 4. Testar com a tab real de "Time" (pedido original da v1).
 5. Antes de qualquer divulgação ampla: confirmar as licenças da IR (Diego Soares) e das capturas NAM (TONE3000).
