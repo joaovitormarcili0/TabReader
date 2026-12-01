@@ -11,8 +11,9 @@ A documentação completa (ideação, decisões, arquitetura, roadmap) está em 
 - NAM: timbre "Boss SD-1 (captura NAM)" usa capturas do pedal (zip em `Captura NAM/`, fora do git; pesos do submodelo leve embutidos em `SD1_MODES`). Motor em `namEngine()` (formatos 0.5 e 0.7, sem gate/FiLM/grupos/head1x1), validado contra `neural-amp-modeler` 0.13 (erro ~7e-7). Roda em AudioWorklet só em contexto seguro (file://, localhost, https); senão cai para `ScriptProcessorNode`. Qualquer falha deve cair no drive provisório, nunca deixar o app mudo.
 - O áudio fica entre `//#AUDIO-START` e `//#AUDIO-END` (corda física Karplus-Strong estendido com palhetada triangular, dois planos de vibração e captador; cadeia por timbre). Ele só depende de `ac`, `S`, `steps`, `upS` e `TUNING`, o que permite testá-lo isolado.
 - Layout pensado para celular (viewBox do braço com largura 720). Botões com pelo menos 44 px. Textos do SVG usam `G.fs(px)` para ficarem com ≥ ~12 px reais em tela estreita.
+- Marca: logo TabReader no topo (WebP base64 em `.top .logo`; original em `Logo/`). Para trocar, recorte a margem transparente e gere ~120 px de altura.
 - Visual: braço de Telecaster em maple; tema inspirado na Fender (preto, detalhes em vermelho, títulos condensados em caixa alta), sem nome, logotipo ou headstock da marca. **Cantos sempre retos** (nenhum `border-radius`), exceto as notas redondas no braço. Cores das notas são escuras (contraste com o maple); cores ficam nos tokens de `:root` e em `COL`.
-- Ordem da página por importância: braço → reprodução (BPM, Som, Metrônomo, Repetir) → Ajustes (recolhido) → Tablatura. Nada de texto explicativo que não seja necessário.
+- Dois estados: sem tab, a página mostra só "Cole sua tablatura" (`#entry`); com tab, o leitor (`#study`): barra "Tablatura · N notas · N frases · Trocar" → braço → reprodução (frases, BPM, Som, Metrônomo, Repetir, Contagem) → Ajustes (recolhido). Colar não carrega sozinho (só o botão Carregar ou Ctrl+Enter); a última tab fica em `localStorage.lastTab`. Nada de texto explicativo que não seja necessário.
 - Textos da interface em português do Brasil.
 - Não commitar tablaturas protegidas por direitos autorais; testar com tabs próprias ou coladas só localmente (ex.: arquivos em `tabs-locais/`, que está no `.gitignore`).
 
@@ -28,7 +29,9 @@ Passo: { gcol, notes[], t }   // t em unidades de coluna; layout() calcula
 | `buildBoard()` | Camada estática do braço e geometria em `G` |
 | `render(i)` | Camada dinâmica do passo `i` e painel de texto |
 | `goTo(i)`, `updateUI()` | Navegação manual, barra de posição e contador |
-| `play()`, `pause()`, `frame()` | Reprodução com `requestAnimationFrame` |
+| `play()`, `pause()`, `frame()` | Reprodução com `requestAnimationFrame`; toca só os passos `secA()..secB()` e repete entre `loopStart()` (contagem) e `loopEnd()` (respiro) |
+| `findPhrases()`, `measureOf()` | Frases automáticas (no bloco do parser; `parseTab` devolve também `bars` e `staveStarts`) |
+| `setSection()`, `renderPhrases()`, `renderCount()` | Trecho de estudo (`sec = {a,b,name,pa,pb}` ou `null` = solo inteiro): 1 clique = 1 frase; com 1 frase selecionada, outro clique = intervalo |
 | `metroReset()`, `metroWrap()`, `metroTick()`, `metroClick()` | Metrônomo: cliques agendados no relógio do áudio a partir de uma âncora; refaça a âncora (`metroReset`) sempre que `pos`, BPM ou `cpb` mudarem fora do fluxo normal |
 | `stringBuffer()`, `buildChain()`, `ensureAudio()` | Áudio: corda Karplus-Strong, cadeia de timbre, contexto |
 | `namSpec()`, `namEngine()` (`NamNet`, `NamRunner`), `namLoad()`, `sd1Chain()` | NAM: lê a captura, rede em fluxo, carrega o AudioWorklet (ou ScriptProcessor), cadeia do SD-1 |

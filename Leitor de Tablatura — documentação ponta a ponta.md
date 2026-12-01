@@ -154,6 +154,42 @@ Se uma tab real soar rápida ou lenta demais, o primeiro ajuste é "Colunas por 
 - Medido no navegador: intervalos de exatamente 0,25 s a 240 BPM, e notas no 1º tempo saindo junto com o clique (0 a 9 ms).
 - O 1º tempo do compasso é contado a partir do início da tab; as barras de compasso do ASCII não são usadas. Se o número de tempos da tab não for múltiplo de 4, o último compasso antes da repetição fica incompleto.
 
+## Loops de estudo (fase 1)
+
+Para aprender um solo longo por partes: o app divide a tab em frases, deixa escolher uma frase ou um intervalo de frases e repete só aquele pedaço, com contagem antes e um respiro entre as voltas. Implementado em 30/11/2026, a partir do commit `aa45db6` (ponto de volta).
+
+**Frases automáticas** (`findPhrases`, junto do parser, testável no Node)
+
+- O parser agora devolve também `bars` (colunas globais das barras de compasso: `|` ou `:` na mesma coluna em 4 ou mais das 6 linhas) e `staveStarts` (onde começa cada trecho de 6 linhas).
+- Cortes fortes: começo de uma nova linha da tab e pausas longas (distância entre notas ≥ max(6 colunas, 2,5 × a mediana das distâncias)).
+- Frase com mais de 12 notas é dividida: o ponto preferido é uma barra de compasso perto do meio, depois a maior pausa. Frase com menos de 3 notas se junta à vizinha mais próxima.
+- `measureOf(gcol, bars)` dá o número do compasso, usado nos rótulos ("c. 3–4").
+- Testes: tab de exemplo → 2 frases (uma por linha); solo de 2 linhas com 8 compassos → 8 frases, uma por compasso; linha corrida sem barras com 25 notas → 3 frases (12, 6, 7).
+
+**Trecho e loop** (`sec = {a, b, name}`, índices do primeiro e do último passo; `null` = solo inteiro)
+
+- `secStartT()` = tempo da primeira nota; `secEndT()` = início da nota seguinte ao trecho (ou `endT`), arredondado para um tempo inteiro a partir do início do trecho.
+- `loopStart()` = início − 1 compasso, se "Contagem" estiver ligada; `loopEnd()` = fim + respiro (0, 1, 2 ou 4 tempos).
+- `frame()` toca só os passos `a..b`; ao passar de `loopEnd()`, volta para `loopStart()` mantendo a sobra de tempo (`metroWrap` continua a âncora do metrônomo). Durante a contagem, o painel mostra 4-3-2-1 e o braço marca com anel tracejado onde a mão vai entrar (`renderCount`).
+- `play()`: parado no meio do trecho, continua dali; senão (inclusive na primeira nota), recomeça o trecho com a contagem.
+- O metrônomo conta a partir do início do trecho (o 1º tempo do trecho é o acento). A contagem clica mesmo com o metrônomo desligado; por isso o contexto de áudio também é criado quando só a contagem está ligada.
+- Tudo isso vale também para o solo inteiro (Tudo): contagem antes e respiro antes de repetir.
+- Correção junto: o primeiro quadro de animação pode chegar com horário anterior ao do play; o tempo não anda mais para trás (`Math.max(0, ts − lastTs)`).
+
+**Interface**
+
+- Faixa de blocos acima da barra de posição: **Tudo**, **1, 2, 3…** (uma por frase; a dica mostra compassos e notas).
+- **Seleção por intervalo** (pedido do usuário em 30/11/2026): **Tudo** acende todos os blocos (solo inteiro). Um clique num bloco seleciona só aquela frase, em loop. Com **uma** frase selecionada, clicar em outra seleciona o **intervalo** entre as duas (ex.: 1 e depois 8 → frases 1–8, todos os blocos do intervalo acesos, rótulo "Frases 1–8"). Depois de um intervalo, ou vindo do Tudo, o próximo clique recomeça com uma frase só. O trecho guarda as frases em `sec.pa`/`sec.pb`.
+- Uma faixa vermelha sobre a barra de posição mostra onde está o trecho; o rótulo embaixo diz "Frase 2 · c. 2–2 · 7 notas" ou "Solo inteiro".
+- Com um trecho escolhido: ‹ › e ⏮ ficam dentro do trecho; o braço se ajusta às casas do trecho e as notas fantasma mostram só as dele; o rastro das notas anteriores não sai do trecho e, na última nota, o anel tracejado aponta para a primeira (a volta do loop).
+- Novos controles: **Contagem** (junto de Som, Metrônomo e Repetir, ligada por padrão) e **Respiro entre repetições** em Ajustes (padrão 1 tempo). No celular, os quatro botões ficam em 2×2.
+- Teclado: `Esc` volta para o solo inteiro.
+- *Removido*: o trecho livre A–B (botões A e B, teclas `[` e `]`) existiu na primeira versão da fase 1 e foi retirado a pedido do usuário em 30/11/2026; a seleção por intervalo de frases cobre o uso.
+
+**Testado no navegador do app**: seleção por intervalo num solo de 8 frases (Tudo → 1 → 8 → 3 → 2 → Tudo → 5 → 4, com os blocos acesos certos em cada passo; o loop das frases 2–3 tocou exatamente as notas 6–16); frase 2 do exemplo a 240 BPM (contagem → notas 13–19 → respiro → contagem → notas 13–19, acentos `A...A...`); Esc; solo inteiro com Repetir desligado (conta, toca as 19 notas e para); celular de 375 px sem rolagem lateral; sem erros no console.
+
+**Fases seguintes** (ver Roadmap): velocidade progressiva (fase 2); encadear frases (cumulativo / de trás para frente) e progresso salvo por frase (fase 3).
+
 ## Visualização do braço
 
 O braço imita uma **Telecaster com escala de maple** (madeira clara). É um SVG redesenhado por JavaScript: uma camada estática (madeira, trastes, cordas, números) montada em `buildBoard()` e uma camada dinâmica (`G.dyn`) limpa e redesenhada a cada passo em `render(i)`. A largura lógica é fixa em 720 unidades.
@@ -282,13 +318,22 @@ Identidade inspirada na linguagem visual da Fender: muito preto, detalhes em ver
 | `--red` | `#d0021b` | botão principal, barra do topo, opções ligadas (texto branco sobre ele: ~5,4:1) |
 | `--red-hi` | `#ff4053` | vermelho para texto/realce sobre preto e contorno de foco |
 
-**Ordem da página** (do mais para o menos importante)
+**Dois estados da página** (desde 30/11/2026, pedido do usuário: "a primeira coisa que precisa aparecer é o lugar onde colamos as tablaturas")
 
-1. **Topo**: barra preta com filete vermelho e o título.
-2. **Braço**: nome da nota atual em destaque, detalhes da nota, o braço e a legenda de cores.
-3. **Reprodução**: ⏮, ‹, TOCAR, ›; barra de posição com contador "n / total"; BPM (número grande + barra) e os botões Som, Metrônomo e Repetir.
-4. **Ajustes** (recolhido por padrão): Timbre, Espaçamento, Colunas por tempo, Braço e Mostrar todas as notas.
-5. **Tablatura**: área de texto com **alça de altura** logo abaixo, Carregar, Abrir .txt e Exemplo, e a mensagem de status. A alça (barra larga com dois traços) muda a altura da caixa arrastando com mouse ou dedo (funciona também no iPhone, onde o redimensionamento nativo não existe); com o teclado, as setas ↑ ↓ mudam 40 px; o duplo clique ajusta a altura para caber a tab inteira. Mínimo de 160 px; a altura escolhida fica guardada no aparelho (`localStorage`, se disponível).
+- **Sem tab (entrada)**: a página abre só com o topo e o cartão **"Cole sua tablatura"**: área de texto grande (240 px, com um exemplo de formato no placeholder), alça de altura, **Carregar** (ou Ctrl+Enter), **Abrir .txt**, **Usar exemplo**, **Retomar última tab** (quando houver uma salva neste aparelho e nenhuma carregada) e **Voltar ao estudo** (quando já há uma tab carregada). Colar **não** carrega sozinho: a caixa fica aberta para conferir ou editar, e só fecha ao clicar em **Carregar** (ou Ctrl+Enter). *Histórico*: a primeira versão carregava ao colar; o usuário pediu para tirar em 30/11/2026. Texto sem notas mostra o erro e fica na entrada, sem perder a tab anterior. No computador, a caixa já vem com o cursor.
+- **Com tab (estudo)**: a entrada some e aparece o leitor (`#study`), na ordem abaixo, com uma barra no topo: "**Tablatura** · N notas · N frases" e o botão **Trocar**, que volta à entrada com o texto atual. Os atalhos de teclado do leitor só valem neste estado.
+- A última tab carregada fica no `localStorage` (`lastTab`), só neste aparelho; se o armazenamento não estiver disponível, o botão "Retomar" simplesmente não aparece.
+- `load(text)` devolve `false` sem mudar nada quando não acha notas; quando acha, mostra o estudo **antes** de desenhar o braço (o braço mede a largura real para dimensionar os textos). Funções: `showEntry()`, `showStudy()`, `lastTab()`.
+
+**Ordem da página no estudo** (do mais para o menos importante)
+
+1. **Topo**: barra preta com filete vermelho e a **logo TabReader** (palheta com tab + "TabReader" em script + headstock), no lugar do título em texto desde 30/11/2026. Original do usuário em `Logo/Logo retrô TabReader com guitarra.png` (2172×724, fora do git por ser PNG); no HTML vai recortada da margem transparente e reduzida para 458×120 em WebP (~25 KB, base64), exibida com 52 px de altura (44 px em telas até 420 px). `alt="TabReader"` dentro do `<h1>`; o `<title>` da página também passou a ser "TabReader".
+2. **Barra da tablatura**: resumo e "Trocar".
+3. **Braço**: nome da nota atual em destaque, detalhes da nota, o braço e a legenda de cores.
+4. **Reprodução**: ⏮, ‹, TOCAR, ›; blocos de trechos (Tudo e frases); faixa do trecho e barra de posição com rótulo do trecho e contador "n / total"; BPM (número grande + barra) e os botões Som, Metrônomo, Repetir e Contagem.
+5. **Ajustes** (recolhido por padrão): Timbre, Modo do SD-1, Respiro, Espaçamento, Colunas por tempo, Braço e Mostrar todas as notas.
+
+**Alça de altura da caixa da tablatura**: A alça (barra larga com dois traços) muda a altura da caixa arrastando com mouse ou dedo (funciona também no iPhone, onde o redimensionamento nativo não existe); com o teclado, as setas ↑ ↓ mudam 40 px; o duplo clique ajusta a altura para caber a tab inteira. Mínimo de 160 px; a altura escolhida fica guardada no aparelho (`localStorage`, se disponível).
 
 Removidos por serem desnecessários: subtítulo, texto "anel tracejado = próxima nota" na legenda e a frase longa do estado "Pronto" (agora "Aperte Tocar ou use ‹ ›"). Os atalhos aparecem como dica (title) nos botões ‹ e ›.
 
@@ -298,6 +343,9 @@ Removidos por serem desnecessários: subtítulo, texto "anel tracejado = próxim
 | Som | Reprodução | liga/desliga | Desligado |
 | Metrônomo | Reprodução | liga/desliga | Desligado |
 | Repetir | Reprodução | liga/desliga | Ligado |
+| Contagem | Reprodução | liga/desliga (1 compasso de clique antes de cada volta) | Ligado |
+| Trecho | Reprodução (blocos) | Tudo, uma frase ou intervalo de frases | Tudo |
+| Respiro entre repetições | Ajustes | Nenhum, 1 tempo, 2 tempos, 1 compasso | 1 tempo |
 | Timbre | Ajustes | Boss SD-1 (captura NAM), Guitarra com drive, Rock alto ganho, Vox Clean, Vox Crunch, Vox Drive, Vox Jazz, Guitarra limpa, Violão | Boss SD-1 (captura NAM) |
 | Modo do SD-1 | Ajustes (só com o timbre SD-1) | Boost I–III, Drive I–VI | Drive III |
 | Espaçamento | Ajustes | Proporcional à tab, Uniforme | Proporcional |
@@ -328,6 +376,7 @@ O parser foi testado isolado no Node e a renderização foi conferida em screens
 | Visual novo (maple, tema preto/vermelho, cantos retos) no navegador do app, desktop e celular de 375 px | Sem rolagem horizontal; textos do braço entre 11 e 12 px reais no celular; bend, pull-off e slide legíveis; tocar com som e metrônomo sem erros |
 | Motor NAM (JS) contra a biblioteca oficial `neural-amp-modeler` 0.13 | Erro máximo ~7e-7 nos modos Boost I, Drive III e Drive VI |
 | SD-1 na página: AudioWorklet em `localhost` (48 kHz) e ScriptProcessor fora de contexto seguro | Os dois caminhos tocam, trocam de modo e não geram erros |
+| Dois estados (entrada / estudo) em `localhost`: abrir, texto inválido, Usar exemplo, Trocar, Voltar ao estudo, Ctrl+Enter, recarregar e Retomar última tab; celular de 375 px | Todos os passos no estado certo, sem erros; no celular, textos do braço ≥ 11 px e sem rolagem lateral |
 | Upload de .txt, atalhos de teclado; ouvir o áudio de fato | Não testados |
 | Tela de computador, celular na horizontal, outros navegadores, Safari/iOS | Não testados |
 | Tab real longa (desempenho) e casas acima de 24 | Não testados |
@@ -349,7 +398,7 @@ O arquivo único `index.html`, em três partes na ordem em que aparecem: (1) HTM
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leitor de Tablatura</title>
+<title>TabReader</title>
 <style>
 :root{
   --bg:#0a0a0a;--panel:#141414;--panel2:#1d1d1d;--line:#2e2e2e;
@@ -363,7 +412,9 @@ O arquivo único `index.html`, em três partes na ordem em que aparecem: (1) HTM
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .top{background:#000;border-bottom:3px solid var(--red)}
 .top div{max-width:980px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:10px}
-.top i{width:12px;height:22px;background:var(--red);border-radius:0}
+.top h1{line-height:0}
+.top .logo{height:52px;width:auto;display:block}
+@media (max-width:420px){.top .logo{height:44px}}
 h1,h2,summary,.cond{font-family:var(--cond);font-stretch:condensed;text-transform:uppercase;letter-spacing:.06em}
 h1{font-size:20px;font-weight:800;margin:0}
 h2{font-size:15px;font-weight:700;margin:0 0 10px;color:var(--dim)}
@@ -387,6 +438,12 @@ button.primary:hover{background:#e3061f}
 button.icon{font-size:22px;min-width:52px;padding:0 12px}
 .filebtn input{display:none}
 input[type=range]{width:100%;accent-color:var(--red);margin:10px 0 4px}
+.phr{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.phr button{min-width:44px;padding:0 12px;font-size:15px}
+.phr button.on{background:var(--red);border-color:var(--red);color:#fff}
+.secband{position:relative;height:6px;background:#262626;margin-top:12px}
+.secband span{position:absolute;top:0;bottom:0;left:0;width:100%;background:var(--red)}
+#scrub{margin-top:6px}
 .transport .row.main{justify-content:center}
 #bPlay{min-width:140px;font-size:17px;font-family:var(--cond);text-transform:uppercase;letter-spacing:.06em;font-weight:800}
 .meta{display:flex;justify-content:space-between;color:var(--dim);font-size:13px}
@@ -408,7 +465,10 @@ details[open] summary::after{content:"–"}
 .opts label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--dim)}
 .opts .toggle{grid-column:1/-1;justify-self:start;color:var(--text)}
 select{font:inherit;font-size:15px;min-height:44px;border-radius:0;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:0 8px}
-textarea{width:100%;min-height:160px;resize:vertical;background:#050505;color:#e8e8e8;border:1px solid var(--line);border-radius:0;padding:10px;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow:auto;margin:0;display:block}
+textarea{width:100%;min-height:240px;resize:vertical;background:#050505;color:#e8e8e8;border:1px solid var(--line);border-radius:0;padding:10px;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;overflow:auto;margin:0;display:block}
+.tabbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 8px 8px 12px}
+.tabbar b{font-size:15px;font-weight:700;color:var(--text)}
+#tabInfo{color:var(--dim);font-size:14px}
 .grip{height:28px;display:flex;align-items:center;justify-content:center;background:var(--panel2);border:1px solid var(--line);border-top:0;margin-bottom:10px;cursor:ns-resize;touch-action:none;user-select:none}
 .grip span{width:56px;height:4px;background:#6b6b6b;box-shadow:0 -6px 0 #6b6b6b}
 .grip:hover span,.grip.drag span{background:var(--red-hi);box-shadow:0 -6px 0 var(--red-hi)}
@@ -422,6 +482,7 @@ textarea{width:100%;min-height:160px;resize:vertical;background:#050505;color:#e
 .rise{animation:rise .3s ease-out}
 @keyframes rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
 .halo{paint-order:stroke;stroke:#fff6e6;stroke-width:5px;stroke-linejoin:round}
+@media (max-width:699px){.quick .row{display:grid;grid-template-columns:1fr 1fr}}
 @media (min-width:700px){
   .quick{grid-template-columns:1fr auto;align-items:center}
   .opts{grid-template-columns:repeat(4,1fr)}
@@ -431,8 +492,28 @@ textarea{width:100%;min-height:160px;resize:vertical;background:#050505;color:#e
 </style>
 </head>
 <body>
-<header class="top"><div><i aria-hidden="true"></i><h1>Leitor de Tablatura</h1></div></header>
+<header class="top"><div><h1><img class="logo" src="data:image/webp;base64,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" alt="TabReader" width="229" height="60"></h1></div></header>
 <main>
+  <section class="card entry" id="entry" aria-label="Tablatura">
+    <h2>Cole sua tablatura</h2>
+    <textarea id="tab" spellcheck="false" wrap="off" placeholder="Cole aqui a tab em ASCII (6 linhas: e B G D A E)&#10;&#10;e|-------5-7-----&#10;B|---5-8-----8---&#10;G|-5-----------7-&#10;D|---------------&#10;A|---------------&#10;E|---------------"></textarea>
+    <div class="grip" id="tabGrip" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Altura da caixa da tablatura" title="Arraste para aumentar ou diminuir"><span></span></div>
+    <div class="row">
+      <button id="bLoad" class="primary" title="Ctrl+Enter">Carregar</button>
+      <label class="filebtn">Abrir .txt<input type="file" id="file" accept=".txt,text/plain"></label>
+      <button id="bDemo">Usar exemplo</button>
+      <button id="bResume" hidden>Retomar última tab</button>
+      <button id="bCancel" hidden>Voltar ao estudo</button>
+    </div>
+    <p id="msg"></p>
+  </section>
+
+  <div id="study" hidden>
+  <div class="card tabbar">
+    <span><b class="cond">Tablatura</b> <span id="tabInfo"></span></span>
+    <button id="bSwap">Trocar</button>
+  </div>
+
   <section class="card stage" aria-label="Braço">
     <div id="now" aria-live="polite"></div>
     <svg id="board" viewBox="0 0 720 414" role="img" aria-label="Braço da guitarra"></svg>
@@ -451,8 +532,10 @@ textarea{width:100%;min-height:160px;resize:vertical;background:#050505;color:#e
       <button id="bPlay" class="primary">▶ Tocar</button>
       <button id="bNext" class="icon" title="Próxima nota (→)" aria-label="Próxima nota">›</button>
     </div>
+    <div class="phr" id="phr" role="group" aria-label="Trechos de estudo"></div>
+    <div class="secband" aria-hidden="true"><span id="secSpan"></span></div>
     <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Posição na música">
-    <div class="meta"><span>Posição</span><span id="counter">–</span></div>
+    <div class="meta"><span id="secLbl">Solo inteiro</span><span id="counter">–</span></div>
     <div class="quick">
       <label class="bpm"><span class="cond">BPM</span><output id="bpmv">90</output>
         <input type="range" id="bpm" min="30" max="240" value="90" aria-label="Velocidade em BPM">
@@ -461,6 +544,7 @@ textarea{width:100%;min-height:160px;resize:vertical;background:#050505;color:#e
         <label class="toggle"><input type="checkbox" id="sound"> Som</label>
         <label class="toggle"><input type="checkbox" id="metro"> Metrônomo</label>
         <label class="toggle"><input type="checkbox" id="loop" checked> Repetir</label>
+        <label class="toggle" title="1 compasso de clique antes de cada volta"><input type="checkbox" id="countin" checked> Contagem</label>
       </div>
     </div>
   </section>
@@ -488,6 +572,9 @@ textarea{width:100%;min-height:160px;resize:vertical;background:#050505;color:#e
           <option value="Drive-IV">Drive IV</option><option value="Drive-V">Drive V</option><option value="Drive-VI">Drive VI</option>
         </select>
       </label>
+      <label>Respiro entre repetições
+        <select id="rest"><option value="0">Nenhum</option><option value="1" selected>1 tempo</option><option value="2">2 tempos</option><option value="4">1 compasso</option></select>
+      </label>
       <label>Espaçamento
         <select id="spacing">
           <option value="prop">Proporcional à tab</option>
@@ -503,18 +590,7 @@ textarea{width:100%;min-height:160px;resize:vertical;background:#050505;color:#e
       <label class="toggle"><input type="checkbox" id="ghost" checked> Mostrar todas as notas</label>
     </div>
   </details>
-
-  <section class="card" aria-label="Tablatura">
-    <h2>Tablatura</h2>
-    <textarea id="tab" spellcheck="false" wrap="off" placeholder="Cole aqui a tab em ASCII (6 linhas: e B G D A E)"></textarea>
-    <div class="grip" id="tabGrip" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Altura da caixa da tablatura" title="Arraste para aumentar ou diminuir"><span></span></div>
-    <div class="row">
-      <button id="bLoad" class="primary">Carregar</button>
-      <label class="filebtn">Abrir .txt<input type="file" id="file" accept=".txt,text/plain"></label>
-      <button id="bDemo">Exemplo</button>
-    </div>
-    <p id="msg"></p>
-  </section>
+  </div>
 </main>
 
 <script type="text/plain" id="demoTab">e|10b12-10--------------------------------|
@@ -585,10 +661,16 @@ function parseTab(text){
   const flush=()=>{while(cur.length>=6)groups.push(cur.splice(0,6));cur=[];};
   for(const l of lines){if(isTabLine(l))cur.push(l);else flush();}
   flush();
-  const map=new Map();let offset=0;
+  const map=new Map(),bars=[],staveStarts=[];let offset=0;
   groups.forEach(g=>{
-    const rows=g.map(l=>l.replace(/^\s*(?:[A-Ga-g][#b]?)?\s*[|:]?/,'').replace(/[|:]/g,'-').replace(/\s+$/,''));
+    const raw=g.map(l=>l.replace(/^\s*(?:[A-Ga-g][#b]?)?\s*[|:]?/,'').replace(/\s+$/,''));
+    const rows=raw.map(r=>r.replace(/[|:]/g,'-'));
     const w=Math.max(...rows.map(r=>r.length));
+    staveStarts.push(offset);
+    for(let c=0;c<w;c++){                         // barra de compasso: '|' na mesma coluna em 4+ das 6 linhas
+      let k=0;for(const r of raw)if(r[c]==='|'||r[c]===':')k++;
+      if(k>=4)bars.push(offset+c);
+    }
     rows.forEach((row,s)=>tokenize(row,s).forEach(n=>{
       const key=offset+n.col;n.gcol=key;
       if(!map.has(key))map.set(key,[]);
@@ -597,11 +679,46 @@ function parseTab(text){
     offset+=w+1;
   });
   const steps=[...map.keys()].sort((a,b)=>a-b).map(k=>({gcol:k,notes:map.get(k).sort((a,b)=>a.string-b.string)}));
-  return {steps,staves:groups.length};
+  return {steps,staves:groups.length,bars,staveStarts};
 }
+/* Frases automáticas para estudo: corta nas linhas da tab e nas pausas longas;
+   frase longa demais é dividida (de preferência numa barra de compasso, perto do meio);
+   frase curta demais se junta à vizinha mais próxima. Devolve [{a,b}] (índices de passos). */
+const PHRASE_MIN=3,PHRASE_MAX=12;
+function findPhrases(steps,bars,staveStarts){
+  const n=steps.length;if(!n)return [];
+  const gap=i=>steps[i].gcol-steps[i-1].gcol;
+  const gs=[];for(let i=1;i<n;i++)gs.push(gap(i));
+  const med=gs.length?gs.slice().sort((x,y)=>x-y)[gs.length>>1]:1;
+  const newStave=i=>staveStarts.some(s=>steps[i-1].gcol<s&&steps[i].gcol>=s);
+  const barBetween=i=>bars.some(b=>b>steps[i-1].gcol&&b<steps[i].gcol);
+  const cuts=[0];
+  for(let i=1;i<n;i++)if(newStave(i)||gap(i)>=Math.max(6,2.5*med))cuts.push(i);
+  let segs=cuts.map((a,k)=>({a,b:(k+1<cuts.length?cuts[k+1]:n)-1}));
+  const split=s=>{                                // divide recursivamente o que passar do máximo
+    if(s.b-s.a+1<=PHRASE_MAX)return [s];
+    const mid=(s.a+s.b+1)/2;let best=-1,score=-1e9;
+    for(let i=s.a+PHRASE_MIN;i<=s.b-PHRASE_MIN+1;i++){
+      const sc=(barBetween(i)?100:0)+gap(i)*2-Math.abs(i-mid)*3;
+      if(sc>score){score=sc;best=i;}
+    }
+    if(best<0)best=Math.round(mid);
+    return split({a:s.a,b:best-1}).concat(split({a:best,b:s.b}));
+  };
+  segs=segs.flatMap(split);
+  for(let k=0;k<segs.length&&segs.length>1;){    // junta frases curtas à vizinha mais próxima
+    const s=segs[k];
+    if(s.b-s.a+1>=PHRASE_MIN){k++;continue;}
+    const prevGap=k>0?gap(s.a):Infinity,nextGap=k+1<segs.length?gap(segs[k+1].a):Infinity;
+    if(prevGap<=nextGap){segs[k-1].b=s.b;segs.splice(k,1);}
+    else{segs[k+1].a=s.a;segs.splice(k,1);}
+  }
+  return segs;
+}
+function measureOf(gcol,bars){let m=1;for(const b of bars)if(b<gcol)m++;return m;}
 //#PARSER-END
 
-const S={bpm:90,cpb:4,spacing:'prop',range:'fit',loop:true,sound:false,ghost:true,timbre:'sd1',metro:false,sd1:'Drive-III'};
+const S={bpm:90,cpb:4,spacing:'prop',range:'fit',loop:true,sound:false,ghost:true,timbre:'sd1',metro:false,sd1:'Drive-III',countIn:true,rest:1};
 let steps=[],endT=0,idx=-1,pos=0,playing=false,lastTs=0,lastPlucked=-1,ac=null;
 let G=null;
 const board=$('board');
@@ -628,7 +745,7 @@ function grad(defs,id,horiz,stops){
 }
 function buildBoard(){
   board.innerHTML='';
-  const all=steps.flatMap(s=>s.notes);
+  const all=(sec?steps.slice(sec.a,sec.b+1):steps).flatMap(s=>s.notes);  // com trecho: só as casas dele
   const fr=all.map(n=>n.fret);
   const maxF=fr.length?Math.max(...fr):12,minF=fr.length?Math.min(...fr):1;
   let lo,hi;
@@ -722,19 +839,22 @@ function bendLabel(n){
 function noteName(n){return NN[(TUNING[n.string]+n.fret)%12];}
 
 function render(i){
+  shownCount=null;
   const g=G.dyn;g.innerHTML='';
   const now=$('now');
   if(i<0||!steps[i]){
     now.innerHTML='<b>Pronto</b><span>Aperte Tocar ou use ‹ ›</span>';
     return;
   }
-  const {xF,yS,r,cl,ink,fs}=G,st=steps[i],nx=steps[i+1],pv=steps[i-1];
+  const {xF,yS,r,cl,ink,fs}=G,st=steps[i],a0=secA();
+  // dentro do trecho: rastro só de notas do trecho; na última, a próxima é a volta do loop
+  const nx=i<secB()?steps[i+1]:(S.loop&&sec?steps[a0]:null),pv=i-1>=a0?steps[i-1]:null;
   // traço com contorno claro: legível tanto sobre o maple quanto sobre o fundo preto
   const halo=(d,c,w,cls)=>{el('path',{d,fill:'none',stroke:'#fff6e6','stroke-width':w+4,'stroke-linecap':'round','stroke-linejoin':'round',class:cls},g);
     el('path',{d,fill:'none',stroke:c,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round',class:cls},g);};
   if(nx)nx.notes.forEach(n=>el('circle',{cx:xF(cl(n.fret)),cy:yS(n.string),r:r+5,fill:'none',stroke:ink(n.fret),'stroke-width':2.5,'stroke-dasharray':'6 5'},g));
   [3,2,1].forEach(k=>{
-    const p=steps[i-k];if(!p)return;
+    const p=i-k>=a0?steps[i-k]:null;if(!p)return;
     p.notes.forEach(n=>el('circle',{cx:xF(cl(n.fret)),cy:yS(n.string),r:r*0.9,fill:colorOf(n),opacity:[0,0.3,0.17,0.09][k]},g));
   });
   if(pv){
@@ -783,6 +903,9 @@ function updateUI(){
   const sc=$('scrub');
   sc.max=Math.max(steps.length-1,0);sc.value=Math.max(idx,0);
   $('counter').textContent=steps.length?(Math.max(idx+1,0)+' / '+steps.length):'–';
+  const n=Math.max(steps.length-1,1),sp=$('secSpan');
+  sp.style.left=(sec?secA()/n*100:0)+'%';sp.style.width=(sec?(secB()-secA())/n*100:100)+'%';
+  $('secLbl').textContent=steps.length?secName():'–';
 }
 function goTo(i){
   if(!steps.length)return;
@@ -1184,7 +1307,7 @@ function buildChain(){
   chain={input:inp0,out,timbre:chainKey(),temp};
 }
 function ensureAudio(){
-  if(!S.sound&&!S.metro)return;
+  if(!S.sound&&!S.metro&&!S.countIn)return;
   try{
     if(!ac){
       const AC=window.AudioContext||window.webkitAudioContext;
@@ -1294,19 +1417,79 @@ function trigger(i){lastPlucked=i;pluckStep(i);}
 // para não depender da cadência irregular do requestAnimationFrame.
 const METRO_AHEAD=0.1,BEATS_PER_BAR=4;
 let mNext=0,mAt=0,mPos=0;                         // próxima batida (unidades) e âncora no relógio do áudio
-function metroReset(){
-  mNext=Math.ceil(pos/S.cpb-1e-6)*S.cpb;
+function metroReset(){                           // grade de tempos a partir do início do trecho
+  const g0=secStartT();
+  mNext=g0+Math.ceil((pos-g0)/S.cpb-1e-6)*S.cpb;
   mPos=pos;mAt=ac?ac.currentTime+0.01:0;        // +10 ms: mesma folga com que as notas são agendadas
 }
-function metroWrap(){mAt+=(endT-mPos)/upS();mPos=0;mNext=0;} // repetição sem perder o compasso
+function metroWrap(){mAt+=(loopEnd()-mPos)/upS();mPos=loopStart();mNext=loopStart();} // repetição sem perder o compasso
 function metroTick(){
-  if(!S.metro||!ac||!playing)return;
-  while(mNext<endT-1e-6){
+  if(!ac||!playing)return;
+  const g0=secStartT(),L1=loopEnd();
+  while(mNext<L1-1e-6){
     const at=mAt+(mNext-mPos)/upS();
     if(at-ac.currentTime>=METRO_AHEAD)break;
-    metroClick(Math.max(at,ac.currentTime),Math.round(mNext/S.cpb)%BEATS_PER_BAR===0);
+    const counting=S.countIn&&mNext<g0-1e-6;     // a contagem clica mesmo com o metrônomo desligado
+    if(S.metro||counting){
+      const k=Math.round((mNext-g0)/S.cpb);
+      metroClick(Math.max(at,ac.currentTime),((k%BEATS_PER_BAR)+BEATS_PER_BAR)%BEATS_PER_BAR===0);
+    }
     mNext+=S.cpb;
   }
+}
+
+/* ---------- trechos de estudo (frases) ---------- */
+let phrases=[],bars=[],sec=null,shownCount=null; // sec: {a,b,name,pa,pb} = passos e frases do trecho
+const secA=()=>sec?sec.a:0;
+const secB=()=>sec?sec.b:steps.length-1;
+function secStartT(){return steps.length?steps[secA()].t:0;}
+function secEndT(){                              // fim do trecho, fechado num tempo inteiro
+  const b=secB(),s=secStartT();
+  const raw=sec&&b+1<steps.length?steps[b+1].t:endT;
+  return s+Math.ceil((raw-s)/S.cpb-1e-9)*S.cpb;
+}
+function loopStart(){return secStartT()-(S.countIn?BEATS_PER_BAR*S.cpb:0);}  // inclui 1 compasso de contagem
+function loopEnd(){return secEndT()+S.rest*S.cpb;}                           // inclui o respiro
+function secName(){
+  if(!sec)return 'Solo inteiro';
+  const n=sec.b-sec.a+1,m=bars.length?' · c. '+measureOf(steps[sec.a].gcol,bars)+'–'+measureOf(steps[sec.b].gcol,bars):'';
+  return sec.name+m+' · '+n+(n===1?' nota':' notas');
+}
+function renderCount(n){                         // contagem antes do trecho: mostra onde a mão vai entrar
+  shownCount=n;
+  const g=G.dyn;g.innerHTML='';
+  const {xF,yS,r,cl,ink}=G;
+  steps[secA()].notes.forEach(nt=>el('circle',{cx:xF(cl(nt.fret)),cy:yS(nt.string),r:r+5,fill:'none',stroke:ink(nt.fret),'stroke-width':2.5,'stroke-dasharray':'6 5'},g));
+  $('now').innerHTML='<b>'+n+'</b><span>contagem · '+secName()+'</span>';
+}
+function setSection(s){
+  sec=s;stopAll();
+  buildBoard();                                  // braço focado nas casas do trecho
+  if(playing){pos=loopStart();idx=secA()-1;lastPlucked=-1;metroReset();shownCount=null;}
+  else if(steps.length){lastPlucked=-1;goTo(secA());}
+  renderPhrases();updateUI();
+}
+function renderPhrases(){
+  const box=$('phr');box.innerHTML='';
+  if(!steps.length)return;
+  const chip=(label,title,on,fn)=>{
+    const b=document.createElement('button');b.type='button';b.textContent=label;b.title=title;
+    b.setAttribute('aria-pressed',on?'true':'false');if(on)b.className='on';b.onclick=fn;box.appendChild(b);
+  };
+  chip('Tudo','Solo inteiro (todas as frases)',!sec,()=>setSection(null));
+  // um clique seleciona uma frase; com uma frase selecionada, clicar em outra seleciona o intervalo entre as duas
+  const one=sec&&sec.pa===sec.pb;
+  phrases.forEach((p,i)=>{
+    const on=!sec||(i>=sec.pa&&i<=sec.pb);
+    const m=bars.length?' · compassos '+measureOf(steps[p.a].gcol,bars)+'–'+measureOf(steps[p.b].gcol,bars):'';
+    const tip='Frase '+(i+1)+m+' · notas '+(p.a+1)+'–'+(p.b+1)+(one&&sec.pa!==i?' · clique para estender o trecho até aqui':'');
+    chip(String(i+1),tip,on,()=>{
+      if(one&&sec.pa!==i){
+        const lo=Math.min(sec.pa,i),hi=Math.max(sec.pa,i);
+        setSection({a:phrases[lo].a,b:phrases[hi].b,name:'Frases '+(lo+1)+'–'+(hi+1),pa:lo,pb:hi});
+      }else setSection({a:p.a,b:p.b,name:'Frase '+(i+1),pa:i,pb:i});
+    });
+  });
 }
 
 /* ---------- reprodução ---------- */
@@ -1314,47 +1497,71 @@ function setPlayLabel(){$('bPlay').textContent=playing?'❚❚ Pausar':'▶ Toca
 function play(){
   if(!steps.length)return;
   ensureAudio();
-  if(idx>=steps.length-1&&pos>=endT-0.001){idx=-1;pos=0;lastPlucked=-1;}
+  const a=secA(),b=secB();
+  const inside=idx>a&&idx<b;                     // parado no meio do trecho: continua dali
   playing=true;lastTs=performance.now();setPlayLabel();
-  if(idx<0){idx=0;pos=0;render(0);updateUI();}
-  if(lastPlucked!==idx)trigger(idx);
-  metroReset();metroTick();
+  if(!inside){                                   // senão, recomeça o trecho (com contagem)
+    pos=loopStart();idx=a-1;lastPlucked=-1;metroReset();
+    if(pos<steps[a].t-1e-9)renderCount(Math.ceil((steps[a].t-pos)/S.cpb-1e-9));
+    else{idx=a;render(a);updateUI();trigger(a);}
+  }else{if(lastPlucked!==idx)trigger(idx);metroReset();}
+  metroTick();
   requestAnimationFrame(frame);
 }
 function pause(){playing=false;setPlayLabel();}
 function frame(ts){
   if(!playing)return;
-  pos+=(ts-lastTs)/1000*upS();lastTs=ts;
-  if(pos>=endT){
-    if(S.loop){pos-=endT;idx=-1;lastPlucked=-1;metroWrap();}
+  pos+=Math.max(0,ts-lastTs)/1000*upS();lastTs=Math.max(ts,lastTs);  // o 1º quadro pode vir com horário anterior ao play
+  const L1=loopEnd();
+  if(pos>=L1){
+    if(S.loop){pos=loopStart()+(pos-L1);idx=secA()-1;lastPlucked=-1;metroWrap();}
     else{pause();return;}
   }
   metroTick();
-  let k=idx<0?0:idx;
-  while(k+1<steps.length&&steps[k+1].t<=pos)k++;
-  if(k!==idx){idx=k;render(k);updateUI();trigger(k);}
+  const a=secA(),b=secB(),s0=steps[a].t;
+  if(pos<s0){const n=Math.ceil((s0-pos)/S.cpb-1e-9);if(n!==shownCount)renderCount(n);}
+  else{
+    let k=Math.max(idx,a-1);
+    while(k+1<=b&&steps[k+1].t<=pos)k++;
+    if(k!==idx&&k>=a){idx=k;render(k);updateUI();trigger(k);}
+  }
   requestAnimationFrame(frame);
 }
 
 /* ---------- carregar ---------- */
 function load(text){
-  pause();stopAll();
   const r=parseTab(text);
-  steps=r.steps;idx=-1;pos=0;lastPlucked=-1;
-  if(!steps.length){
+  if(!r.steps.length){                           // nada lido: fica na tela de colar (e mantém a tab anterior, se houver)
     msg('Não encontrei notas. Cole a tab em ASCII com as 6 linhas (e B G D A E) por trecho, por exemplo: e|--5-7--|',true);
-  }else{
-    const n=steps.reduce((a,s)=>a+s.notes.length,0);
-    msg(steps.length+' momentos, '+n+' notas, '+r.staves+' trecho(s) lido(s).');
+    return false;
   }
-  layout();buildBoard();render(-1);updateUI();
+  pause();stopAll();
+  steps=r.steps;idx=-1;pos=0;lastPlucked=-1;
+  bars=r.bars;sec=null;phrases=findPhrases(r.steps,r.bars,r.staveStarts);
+  msg('');
+  const n=steps.reduce((a,s)=>a+s.notes.length,0);
+  $('tabInfo').textContent='· '+n+(n===1?' nota':' notas')+' · '+phrases.length+(phrases.length===1?' frase':' frases');
+  try{localStorage.setItem('lastTab',text);}catch(e){}     // para "Retomar última tab" (só neste aparelho)
+  showStudy();                                   // primeiro mostra: o braço mede a largura real para os textos
+  layout();buildBoard();render(-1);renderPhrases();updateUI();
+  return true;
 }
+/* Dois estados: sem tab, só a área de colar; com tab, o leitor e uma barra "Trocar". */
+function lastTab(){try{return localStorage.getItem('lastTab')||'';}catch(e){return '';}}
+function showEntry(){
+  pause();
+  $('study').hidden=true;$('entry').hidden=false;
+  $('bCancel').hidden=!steps.length;
+  $('bResume').hidden=!!steps.length||!lastTab();
+  if(window.matchMedia&&matchMedia('(pointer:fine)').matches)$('tab').focus({preventScroll:true});
+}
+function showStudy(){$('entry').hidden=true;$('study').hidden=false;window.scrollTo(0,0);}
 
 /* ---------- controles ---------- */
 $('bPlay').onclick=()=>playing?pause():play();
-$('bRestart').onclick=()=>{pause();lastPlucked=-1;if(steps.length){goTo(0);}};
-$('bNext').onclick=()=>{ensureAudio();if(!steps.length)return;const i=Math.min(idx+1,steps.length-1);goTo(i);trigger(i);};
-$('bPrev').onclick=()=>{ensureAudio();if(!steps.length)return;const i=Math.max(idx-1,0);goTo(i);trigger(i);};
+$('bRestart').onclick=()=>{pause();lastPlucked=-1;if(steps.length){goTo(secA());}};
+$('bNext').onclick=()=>{ensureAudio();if(!steps.length)return;const i=Math.min(Math.max(idx+1,secA()),secB());goTo(i);trigger(i);};
+$('bPrev').onclick=()=>{ensureAudio();if(!steps.length)return;const i=Math.max(Math.min(idx-1,secB()),secA());goTo(i);trigger(i);};
 $('scrub').oninput=e=>{lastPlucked=-1;goTo(+e.target.value);};
 $('bpm').oninput=e=>{S.bpm=+e.target.value;$('bpmv').textContent=S.bpm;metroReset();};
 $('cpb').onchange=e=>{S.cpb=+e.target.value;layout();if(idx>=0)pos=steps[idx].t;metroReset();};
@@ -1364,6 +1571,8 @@ $('sd1mode').onchange=e=>{
   if(ac&&S.timbre==='sd1'){stopAll();ensureAudio();}
   if(!playing&&idx>=0&&S.sound&&S.timbre==='sd1')trigger(idx);
 };
+$('countin').onchange=e=>{S.countIn=e.target.checked;if(S.countIn)ensureAudio();metroReset();};
+$('rest').onchange=e=>{S.rest=+e.target.value;};
 $('metro').onchange=e=>{S.metro=e.target.checked;if(S.metro){ensureAudio();metroReset();}};
 $('range').onchange=e=>{S.range=e.target.value;buildBoard();render(idx);};
 $('ghost').onchange=e=>{S.ghost=e.target.checked;buildBoard();render(idx);};
@@ -1403,6 +1612,10 @@ $('bLoad').onclick=()=>load($('tab').value);
   gr.addEventListener('dblclick',()=>setH(ta.scrollHeight+4)); // duplo clique: cabe a tab inteira
 })();
 $('bDemo').onclick=()=>{const d=$('demoTab').textContent.trim();$('tab').value=d;load(d);};
+$('bResume').onclick=()=>{const t=lastTab();$('tab').value=t;load(t);};
+$('bCancel').onclick=showStudy;
+$('bSwap').onclick=showEntry;
+$('tab').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();load($('tab').value);}});
 $('file').onchange=e=>{
   const f=e.target.files[0];if(!f)return;
   const rd=new FileReader();
@@ -1410,17 +1623,18 @@ $('file').onchange=e=>{
   rd.readAsText(f);
 };
 document.addEventListener('keydown',e=>{
+  if($('study').hidden)return;                   // atalhos do leitor só com uma tab carregada
   const tg=(e.target.tagName||'').toLowerCase();
   if(tg==='textarea'||tg==='select'||(tg==='input'&&e.target.type!=='range'&&e.target.type!=='checkbox'))return;
   if(e.code==='Space'){e.preventDefault();$('bPlay').click();}
   else if(e.code==='ArrowRight'){$('bNext').click();}
   else if(e.code==='ArrowLeft'){$('bPrev').click();}
+  else if(e.key==='Escape'&&sec){setSection(null);}
 });
 
 let rsz=0,lastW=0;
 window.addEventListener('resize',()=>{clearTimeout(rsz);rsz=setTimeout(()=>{if(board.clientWidth!==lastW){lastW=board.clientWidth;buildBoard();render(idx);}},150);});
-const d0=$('demoTab').textContent.trim();
-$('tab').value=d0;load(d0);
+showEntry();                                     // abre na tela de colar
 })();
 </script>
 </body>
@@ -1433,7 +1647,7 @@ A ordem abaixo vai do que reduz o risco da v1 ao que amplia o produto. Os três 
 
 1. **Testar com a tab real de "Time"** (Pink Floyd) e corrigir o que aparecer no parser e no tempo. É o teste que o usuário pediu e que ainda não foi feito.
 2. **Testar áudio e reprodução contínua** em navegador real, no celular (inclusive Safari/iOS) e no computador.
-3. **Loop de trecho A–B** e velocidade reduzida em porcentagem, para estudar solos difíceis. (O metrônomo já foi feito.)
+3. **Loops de estudo**: fase 1 feita (frases automáticas, seleção por intervalo, contagem, respiro, braço focado). Falta a fase 2 (velocidade progressiva: começar em ~60% do BPM e subir 5% a cada N voltas) e a fase 3 (encadear frases cumulativo / de trás para frente, e progresso "aprendendo / quase / dominada" salvo por tab).
 4. **Destacar a posição na tab de texto** enquanto toca, para ligar a animação à tablatura original.
 5. **Afinação configurável e capotraste** (Drop D, meio tom abaixo), usada no áudio e nos nomes das notas.
 6. **Graus da escala** dentro dos círculos, como na referência (1, b3, 4, 5, b7), com a tônica escolhida pelo usuário.
@@ -1492,6 +1706,8 @@ v1 funcional. Falta testar com a tab real de "Time" (Pink Floyd), o áudio e a r
 | `render(i)` | Desenha a camada dinâmica do passo `i` e o painel de texto |
 | `goTo(i)`, `updateUI()` | Navegação manual, barra de posição e contador |
 | `play()`, `pause()`, `frame()` | Reprodução com `requestAnimationFrame` |
+| `findPhrases()`, `measureOf()` | Frases automáticas e número do compasso (no bloco do parser) |
+| `secA/secB`, `loopStart()`, `loopEnd()`, `setSection()`, `renderPhrases()`, `renderCount()` | Trecho de estudo, contagem, respiro e interface dos blocos |
 | `metroReset()`, `metroWrap()`, `metroTick()`, `metroClick()` | Metrônomo agendado no relógio do áudio |
 | `stringBuffer()`, `buildChain()`, `ensureAudio()` | Áudio: corda Karplus-Strong, cadeia de timbre, contexto |
 | `pluckStep(i)`, `newVoice()`, `damp()`, `trigger(i)` | Áudio: vozes por corda, legato, bend, vibrato, abafamento |
