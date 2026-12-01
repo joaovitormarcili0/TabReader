@@ -1,17 +1,11 @@
-// TabReader · configuração do Firebase (app web)
-/* Cole aqui o objeto "firebaseConfig" do console do Firebase
-   (Configurações do projeto → Seus apps → app da Web). Ele NÃO é secreto:
-   quem protege os dados são as regras do Firestore (firestore.rules).
-   Enquanto for null, o login mostra o aviso e o "modo local de desenvolvimento".
-   Passo a passo completo: docs/firebase.md */
-export const FIREBASE_CONFIG=null;
-/* Exemplo do formato:
+// TabReader · configuração do Firebase (app web "TabReader web")
+/* Não é secreta: identifica o projeto. Quem protege os dados são as regras do Firestore
+   (firestore.rules). Passo a passo: docs/firebase.md */
 export const FIREBASE_CONFIG={
-  apiKey:'...',
-  authDomain:'seu-projeto.firebaseapp.com',
-  projectId:'seu-projeto',
-  storageBucket:'seu-projeto.appspot.com',
-  messagingSenderId:'...',
-  appId:'...'
+  apiKey:'AIzaSyDN63qiAAFcw64cvmC4hsDrB2NMBCsbw4E',
+  authDomain:'tabreader.firebaseapp.com',
+  projectId:'tabreader',
+  storageBucket:'tabreader.firebasestorage.app',
+  messagingSenderId:'5922413184',
+  appId:'1:5922413184:web:93b31276ec45ce2b43e465'
 };
-*/
