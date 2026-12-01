@@ -72,7 +72,7 @@ Um app só; o que muda é a **vista do instrumento**. Biblioteca, sala de práti
 - **Afinar**: cada corda com a nota de referência (`motor.toneStart/toneStop`), que **soa até parar** no mesmo botão ou fechar a janela (✕, Esc ou sair da sala); toca mesmo com "Som" desligado.
 - **Tela Afinar** (`#/afinar`, `js/telas/afinar.js`; menu: Minhas tabs · Exercícios · Afinar): guitarra/violão, baixo 4 ou 5 cordas; afinação pronta ou personalizada; cada corda é um botão grande que soa até parar. A escolha fica nas preferências (`afinador`).
 - Exercícios continuam na afinação padrão.
-- O logo leva a Minhas tabs (a "home" de quem entrou); sem login, à chegada.
+- O logo leva a Minhas tabs (a "home" de quem entrou); sem login, à chegada. A chegada (`#/`) só aparece para quem não tem nenhuma tab salva; com tabs, `#/` vai direto para Minhas tabs.
 
 ## Fluxo do usuário
 

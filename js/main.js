@@ -49,6 +49,7 @@ function route(){
   if(auth.status==='loading'){view.innerHTML='<div class="wrap page"><p class="muted">Carregando…</p></div>';return;}
   const isPublic=path===''||path==='entrar';
   if(!authed()&&!isPublic){location.replace('#/entrar?volta='+encodeURIComponent(h));return;}
+  if(authed()&&path===''&&store.items().length){location.replace('#/tabs');return;}   // com tabs salvas, a home é Minhas tabs
   if(authed()&&path==='entrar'){
     const back=new URLSearchParams(h.split('?')[1]||'').get('volta');
     location.replace('#/'+(back||'tabs'));return;
