@@ -2,6 +2,10 @@
 
 Este guia leva você do zero até o login funcionando: criar o projeto, ligar o login por **e-mail e senha** e por **Google**, criar o banco onde as tabs ficam salvas e proteger os dados. Leva uns **15 a 20 minutos**. Não precisa saber programar: é tudo clicando no site do Firebase.
 
+> **Menu novo do console (2026):** a barra da esquerda tem "Visão geral do projeto", "Configurações", "Atalhos do projeto" e **Categorias dos produtos** ("Bancos de dados e armazenamento", "Segurança", "Hospedagem e sem servidor"...). Onde o guia diz **Criação / Build**, procure o produto nessas categorias.
+>
+> **Ignore o App Hosting** e qualquer botão "Fazer upgrade do projeto": eles pedem o plano pago (Blaze) e o TabReader não usa. O plano certo é o **Spark** (gratuito), que aparece no canto inferior esquerdo.
+
 > Os nomes dos botões podem variar um pouco (o Firebase às vezes aparece em inglês ou muda o texto). Quando houver duas versões comuns, coloco as duas: **Português / English**.
 
 ## O que você vai precisar
@@ -34,7 +38,7 @@ Este guia leva você do zero até o login funcionando: criar o projeto, ligar o 
 
 ## Etapa 2 — Registrar o app da Web (e pegar a configuração)
 
-1. Na página inicial do projeto, procure a frase "Comece adicionando o Firebase ao seu app" e clique no ícone **`</>`** (**Web**).
+1. No menu da esquerda, clique em **Visão geral do projeto**. Perto do topo, clique em **+ Adicionar app** (ou na frase "Comece adicionando o Firebase ao seu app") e escolha o ícone **`</>`** (**Web**).
    - Se não achar: clique na **engrenagem ⚙** ao lado de "Visão geral do projeto" → **Configurações do projeto** / **Project settings** → role até **Seus apps** / **Your apps** → ícone **`</>`**.
 2. **Apelido do app**: `TabReader web`.
 3. **NÃO** marque "Configurar também o Firebase Hosting". O site continua no GitHub Pages.
@@ -59,7 +63,7 @@ Este guia leva você do zero até o login funcionando: criar o projeto, ligar o 
 
 ## Etapa 3 — Ligar o login (e-mail/senha e Google)
 
-1. No menu da esquerda, abra **Criação** / **Build** → **Authentication**.
+1. No menu da esquerda, clique em **Authentication** (fica em **Atalhos do projeto** ou em **Segurança** → **Authentication**; no menu antigo, **Criação** / **Build** → **Authentication**).
 2. Clique em **Vamos começar** / **Get started**.
 3. Na aba **Método de login** / **Sign-in method**, em "Provedores nativos", clique em **E-mail/senha** / **Email/Password**.
    - Ative a **primeira** chave (**E-mail/senha**).
@@ -91,7 +95,7 @@ O Firebase só aceita login vindo de endereços que você autoriza.
 
 ## Etapa 5 — Criar o banco de dados (Cloud Firestore)
 
-1. No menu da esquerda: **Criação** / **Build** → **Firestore Database**.
+1. No menu da esquerda: **Bancos de dados e armazenamento** → **Firestore** (no menu antigo, **Criação** / **Build** → **Firestore Database**).
 2. Clique em **Criar banco de dados** / **Create database**.
 3. **ID do banco**: deixe **`(default)`**.
 4. **Local** / **Location**: escolha **`southamerica-east1 (São Paulo)`**. ⚠️ Isso **não pode ser mudado depois**; São Paulo deixa o app mais rápido para quem está no Brasil.
