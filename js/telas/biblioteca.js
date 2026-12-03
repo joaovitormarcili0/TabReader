@@ -77,7 +77,7 @@ export function render(view){
           <span class="l-bpm">${it.best?`<b>${it.best}</b> / ${it.target}`:'—'}</span>
           <span class="small muted">${ago(it.openedAt)}</span>
           <details class="menu"><summary aria-label="Mais ações para ${esc(it.title)}">⋯</summary><div class="pop">
-            <button type="button" data-act="ren" data-id="${it.id}">Renomear</button><button type="button" class="danger" data-act="del" data-id="${it.id}">Excluir</button></div></details>
+            <a href="#/editar/${encodeURIComponent(it.id)}">Editar tab</a><button type="button" data-act="ren" data-id="${it.id}">Renomear</button><button type="button" class="danger" data-act="del" data-id="${it.id}">Excluir</button></div></details>
         </div>`;}).join('');
   };
   $('#migrate',view).addEventListener('click',e=>{

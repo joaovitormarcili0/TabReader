@@ -89,6 +89,7 @@
 
 /* ---------- nova tab ---------- */
 .nova h1{margin:var(--s2) 0 var(--s5)}
+.nova .crumb{display:inline-block;margin-bottom:var(--s3)}
 .nova-grid{display:grid;grid-template-columns:1fr 320px;gap:var(--s6);align-items:start}
 .preview{border:var(--stroke) solid var(--line-strong);padding:var(--s5);display:flex;flex-direction:column;gap:var(--s4)}
 .checks{list-style:none;display:flex;flex-direction:column;gap:var(--s2);font-size:14px}
@@ -352,3 +353,8 @@ details.acct .who b{color:var(--text);font:600 14px var(--font-ui)}
 .vol-r{display:grid;grid-template-columns:84px 1fr 30px;align-items:center;gap:var(--s3);min-height:44px;font-size:13px;color:var(--text-2)}
 .vol-r input{accent-color:var(--accent);width:100%;margin:0}
 .vol-r b{font:500 12px var(--font-mono);color:var(--text);text-align:right}
+
+/* sala: cabeçalho do quadro da tab, com "Editar tab" */
+.tabtext-h{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:var(--s3);border:1px solid var(--line);border-bottom:0;background:var(--surface);padding:0 0 0 14px}
+.tabtext-h .btn{min-height:44px;border-width:0 0 0 1px;padding:0 var(--s4);font-size:13px}
+.tabtext-h+.tabtext{margin-top:0}

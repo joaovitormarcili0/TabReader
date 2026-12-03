@@ -21,7 +21,7 @@ Documentação: `Leitor de Tablatura — documentação ponta a ponta.md` (v2). 
 ## Mapa do código
 | Arquivo | Papel |
 | --- | --- |
-| `js/main.js` | Rotas (`#/`, `#/tabs` = home de quem entrou (logo), `#/nova`, `#/exercicios`, `#/afinar`, `#/tocar/<id>`, `#/exercicio?...`, `#/palco/...`), navegação, tema, inicialização |
+| `js/main.js` | Rotas (`#/`, `#/tabs` = home de quem entrou (logo), `#/nova`, `#/editar/<id>` (mesma tela da nova), `#/exercicios`, `#/afinar`, `#/tocar/<id>`, `#/exercicio?...`, `#/palco/...`), navegação, tema, inicialização |
 | `js/sessao.js` | O que está aberto (tab/exercício), tempo-alvo × velocidade %, trecho, frases dominadas, melhor BPM, treino progressivo |
 | `js/player.js` | Reprodução sem DOM: tempo, trecho, loop com contagem e respiro, metrônomo no relógio do áudio; eventos `load/step/count/section/play/pause/loop` |
 | `js/core/parser.js` | Tab ASCII → passos; barras, frases (`findPhrases`), `blocks` (texto p/ cursor); baixo 4/5, bateria (`parseDrumTab`, `drumPhrases`, `limbsOf`), `detectInstrument`, `parseFor` |

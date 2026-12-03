@@ -53,6 +53,7 @@ export function render(view,sub){
         <div class="kitrow"><svg id="kit" class="kit" role="img" aria-label="Kit visto de cima: peça e membro que toca"></svg>
         <p class="kit-leg small"><span class="label">Legenda</span><br>✕ prato ou chimbal · ● tambor · ○ nota fantasma<br><span class="lim">MD</span> mão direita · <span class="lim">ME</span> mão esquerda · <span class="lim">PD</span> pé direito</p></div></div>`
       :`<div class="neck-wrap"><svg id="neck" class="neck" role="img" aria-label="Braço ${bass?'do baixo':'da guitarra'}"></svg></div>`}
+      ${isTab?`<div class="tabtext-h"><span class="label">Tablatura</span><a class="btn" id="bEdit" href="#/editar/${encodeURIComponent(ctx.item.id)}">Editar tab</a></div>`:''}
       <div class="tabtext" id="tabtext" aria-hidden="true"><pre></pre><span class="cur"></span></div>
       <section class="pratica" id="pratica" aria-label="Trechos">
         <div class="tl-h"><span id="secLbl"></span><span id="doneLbl"></span></div>

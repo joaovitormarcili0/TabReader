@@ -28,7 +28,7 @@ motor.configure({onError:msg=>toast(msg)});
 
 const view=$('#view');
 let cleanup=null;
-const TITLES={chegada:'TabReader',entrar:'Entrar · TabReader',tabs:'Minhas tabs · TabReader',nova:'Nova tab · TabReader',exercicios:'Exercícios · TabReader',afinar:'Afinar · TabReader'};
+const TITLES={chegada:'TabReader',entrar:'Entrar · TabReader',tabs:'Minhas tabs · TabReader',nova:'Nova tab · TabReader',editar:'Editar tab · TabReader',exercicios:'Exercícios · TabReader',afinar:'Afinar · TabReader'};
 
 function drawNav(){
   document.body.dataset.auth=authed()?'in':auth.status;
@@ -58,6 +58,7 @@ function route(){
   if(path==='entrar'){name='entrar';screen=entrar;arg=h;}
   else if(path==='tabs'){name='tabs';screen=biblioteca;}
   else if(path==='nova'){name='nova';screen=nova;}
+  else if(h.startsWith('editar/')){name='editar';screen=nova;arg=decodeURIComponent(h.slice(7));}
   else if(path==='exercicios'){name='exercicios';screen=exercicios;}
   else if(path==='afinar'){name='afinar';screen=afinar;}
   else if(h.startsWith('palco/')){name='palco';screen=palco;arg=h.slice(6);}

@@ -79,7 +79,8 @@ Um app só; o que muda é a **vista do instrumento**. Biblioteca, sala de práti
 1. **Chegada (`#/`)** — pública: sem login mostra "Criar conta grátis" e "Entrar"; com login, promessa ("Cole uma tablatura. Veja e ouça corda por corda."), duas ações (Abrir uma tab · Praticar escalas), "como funciona" em 3 passos e, se houver, "Continuar de onde parou".
 2. **Entrar (`#/entrar`)**: abas Entrar / Criar conta, Google, esqueci minha senha.
 3. **Nova tab (`#/nova`)**: colar, abrir .txt ou usar o exemplo. A prévia mostra trechos de 6 linhas, notas, frases, tom provável, barras de compasso e **linhas parecidas com tab que não foram entendidas**. O nome é sugerido pela primeira linha de texto (ou pelo nome do arquivo). "Salvar e abrir" (ou Ctrl+Enter).
-4. **Minhas tabs (`#/tabs`)**: "Continuar de onde parou", filtros (Todas, Em andamento, Dominadas, Novas), busca, ordenação (Recentes, Nome, Progresso) e lista com capa geométrica, progresso por frase, estado, melhor tempo e quando foi aberta; menu ⋯ com Renomear e Excluir.
+   - **Editar tab (`#/editar/<id>`)**: a mesma tela, preenchida com texto, nome, instrumento e afinação salvos. Abre pelo botão "Editar tab" no canto do quadro da tablatura (sala) ou pelo menu ⋯ de Minhas tabs. Mudar o texto zera as frases dominadas e o trecho salvo (a prévia avisa); melhor tempo, meta e velocidade ficam. Cancelar volta para a sala; o rascunho da Nova tab não é afetado.
+4. **Minhas tabs (`#/tabs`)**: "Continuar de onde parou", filtros (Todas, Em andamento, Dominadas, Novas), busca, ordenação (Recentes, Nome, Progresso) e lista com capa geométrica, progresso por frase, estado, melhor tempo e quando foi aberta; menu ⋯ com Editar tab, Renomear e Excluir.
 5. **Sala de prática (`#/tocar/<id>`, `#/exercicio?...`)**: ouvir, praticar por frases e ir ao Palco.
 6. **Exercícios (`#/exercicios`)**: rotina do dia, por objetivo, monte o seu.
 7. **Palco (`#/palco/...`)**: tocar junto com o celular na estante.

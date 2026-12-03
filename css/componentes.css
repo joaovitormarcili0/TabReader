@@ -74,8 +74,8 @@ details.menu{position:relative}
 details.menu summary{list-style:none;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;color:var(--text-2);font-size:20px}
 details.menu summary::-webkit-details-marker{display:none}
 details.menu .pop{position:absolute;right:0;top:42px;z-index:20;background:var(--bg);border:var(--stroke) solid var(--line-strong);min-width:160px;display:flex;flex-direction:column}
-details.menu .pop button{background:none;border:0;text-align:left;padding:12px 14px;font:500 14px var(--font-ui);color:var(--text)}
-details.menu .pop button:hover{background:var(--surface)}
+details.menu .pop button,details.menu .pop a{background:none;border:0;text-align:left;padding:12px 14px;font:500 14px var(--font-ui);color:var(--text);text-decoration:none}
+details.menu .pop button:hover,details.menu .pop a:hover{background:var(--surface)}
 details.menu .pop button.danger{color:var(--accent-text)}
 
 /* diálogo de ajustes */

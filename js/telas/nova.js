@@ -1,5 +1,5 @@
-// TabReader · nova tab com prévia (#/nova)
-import {$,esc,attachGrip,instGlyph,INST_NOME} from '../ui/dom.js';
+// TabReader · nova tab com prévia (#/nova) e edição de uma tab salva (#/editar/<id>)
+import {$,esc,attachGrip,instGlyph,INST_NOME,toast} from '../ui/dom.js';
 import {parseFor,isTabLine,isDrumLine,detectInstrument} from '../core/parser.js';
 import {detectKey} from '../core/teoria.js';
 import {EX_NOTE_PT} from '../core/gerador.js';
@@ -19,11 +19,21 @@ function guessTitle(text){
   return l||'Tab de '+new Date().toLocaleDateString('pt-BR');
 }
 
-export function render(view){
+export function render(view,id){
+  const edit=id?store.getItem(id):null;
+  if(id&&!edit){location.hash='#/tabs';return;}
+  const keep={draft,forced,tun};                  // editar não mexe no rascunho da nova tab
+  if(edit){
+    const det=detectInstrument(edit.text).inst,inst=edit.inst||det;
+    forced=inst===det?null:inst;
+    tun=inst!=='bateria'&&edit.tuning?{inst,tuning:edit.tuning.slice(),capo:edit.capo||0,forced:false,src:'salva com a tab'}:null;
+  }
+  const back=edit?'#/tocar/'+encodeURIComponent(edit.id):'';
   view.innerHTML=`
   <div class="wrap page nova">
-    <p class="kicker">Nova tab</p>
-    <h1 class="display-l">Cole sua tablatura</h1>
+    ${edit?`<a class="crumb" href="${back}">← ${esc(edit.title)}</a>`:''}
+    <p class="kicker">${edit?'Editar tab':'Nova tab'}</p>
+    <h1 class="display-l">${edit?'Ajuste a tablatura':'Cole sua tablatura'}</h1>
     <div class="nova-grid">
       <div>
         <label class="sr-only" for="tab">Texto da tablatura</label>
@@ -31,7 +41,7 @@ export function render(view){
         <div class="grip" id="grip" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="Altura da caixa da tablatura" title="Arraste para aumentar ou diminuir"><span></span></div>
         <div class="row" style="margin-top:12px">
           <label class="btn">Abrir .txt<input type="file" id="file" accept=".txt,text/plain" hidden></label>
-          <button class="btn" type="button" id="demo">Usar exemplo</button>
+          ${edit?'':'<button class="btn" type="button" id="demo">Usar exemplo</button>'}
         </div>
       </div>
       <aside class="preview" aria-live="polite">
@@ -40,8 +50,9 @@ export function render(view){
         <div id="tun" class="tun-box" hidden></div>
         <ul class="checks" id="checks"></ul>
         <label class="field"><span class="label">Nome</span><input class="input" id="title" maxlength="80"></label>
-        <button class="btn primary big wide" id="save" disabled>Salvar e abrir →</button>
-        <p class="small muted">${store.isCloud()?'A tab fica salva na sua conta.':'A tab fica salva só neste navegador.'}</p>
+        <button class="btn primary big wide" id="save" disabled>${edit?'Salvar alterações →':'Salvar e abrir →'}</button>
+        ${edit?`<a class="btn wide" href="${back}">Cancelar</a>`:''}
+        <p class="small muted" id="saveNote">${store.isCloud()?'A tab fica salva na sua conta.':'A tab fica salva só neste navegador.'}</p>
       </aside>
     </div>
   </div>`;
@@ -88,13 +99,14 @@ export function render(view){
       h+=d.length?d.map(x=>li(null,esc(x[0].toUpperCase()+x.slice(1)))).join(''):li(true,'Afinação padrão');
     }
     if(bad.length)h+=li(false,`${bad.length} ${bad.length===1?'linha parecida com tab não foi entendida':'linhas parecidas com tab não foram entendidas'}: <code>${esc(bad[0].slice(0,40))}</code>`);
+    if(edit&&edit.done.length&&ta.value!==edit.text)h+=li(null,'Ao salvar, as frases marcadas como dominadas voltam a zero (o texto mudou).');
     $('#checks',view).innerHTML=h;
     save.disabled=!r.steps.length;
     if(!titleTouched)title.value=ta.value.trim()?guessTitle(ta.value):'';
   }
-  ta.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{forced=null;tun=null;check();},120);});
+  ta.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(()=>{if(!edit){forced=null;tun=null;}check();},120);});   // editar: mantém instrumento e afinação escolhidos
   title.addEventListener('input',()=>{titleTouched=true;});
-  $('#demo',view).onclick=()=>{ta.value=DEMO_TAB;forced=null;tun=null;titleTouched=true;title.value='Exemplo do TabReader';check();};
+  if(!edit)$('#demo',view).onclick=()=>{ta.value=DEMO_TAB;forced=null;tun=null;titleTouched=true;title.value='Exemplo do TabReader';check();};
   $('#file',view).onchange=e=>{
     const f=e.target.files[0];if(!f)return;
     const rd=new FileReader();rd.onload=()=>{ta.value=String(rd.result);forced=null;tun=null;titleTouched=true;title.value=f.name.replace(/\.txt$/i,'').slice(0,80);check();};rd.readAsText(f);
@@ -102,11 +114,20 @@ export function render(view){
   const submit=()=>{
     if(save.disabled)return;
     const inst=forced||detectInstrument(ta.value).inst,t=inst!=='bateria'&&tun&&tun.inst===inst?tun:null;
-    const it=store.addItem({title:title.value.trim()||guessTitle(ta.value),text:ta.value,inst,...(t?{tuning:t.tuning,capo:t.capo}:{})});
+    const name=title.value.trim()||guessTitle(ta.value);
+    if(edit){                                     // texto mudou: as frases podem ser outras, o progresso delas recomeça
+      const changed=ta.value!==edit.text;
+      store.updateItem(edit.id,{title:name.slice(0,80),text:ta.value,inst,key:null,tuning:t?t.tuning:null,capo:t?t.capo:0,
+        ...(changed?{done:[],sec:null}:{})});
+      store.save(true);location.hash=back;toast('Tab atualizada');return;
+    }
+    const it=store.addItem({title:name,text:ta.value,inst,...(t?{tuning:t.tuning,capo:t.capo}:{})});
     draft='';forced=null;tun=null;location.hash='#/tocar/'+encodeURIComponent(it.id);
   };
   save.onclick=submit;
   ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();submit();}});
-  ta.value=draft;check();
+  if(edit){ta.value=edit.text;titleTouched=true;title.value=edit.title;}else ta.value=draft;
+  check();
   if(matchMedia('(pointer:fine)').matches)ta.focus({preventScroll:true});
+  if(edit)return ()=>{({draft,forced,tun}=keep);};
 }
