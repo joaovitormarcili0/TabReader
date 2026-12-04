@@ -13,6 +13,13 @@ import * as store from './dados/store.js';
 import * as player from './player.js';
 import {rotinaDoDia} from './dados/rotinas.js';
 
+/* Dia de estudo: apertou Tocar e pelo menos 5 notas (ou batidas) passaram. */
+let studyN=0;
+player.on(type=>{
+  if(type==='play')studyN=0;
+  else if(type==='step'&&player.P.playing&&++studyN===5)store.markStudy();
+});
+
 export let cur=null;
 const EX_TARGET=80;
 

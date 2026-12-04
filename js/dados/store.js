@@ -7,7 +7,8 @@
                  done:[frases dominadas], best:BPM, target:BPM, speed:%, sec:{pa,pb}|null}
    ex[assinatura]: {best, practicedAt}            (exercícios: assinatura = parâmetros)
    routine:        {date:'AAAA-MM-DD', id, done:[passos], streak, lastFull}
-   settings:       preferências (tema, timbre, som...) */
+   settings:       preferências (tema, timbre, som...)
+   study:          ['AAAA-MM-DD', ...] dias (no fuso local) em que tocou ≥ 5 notas após apertar Tocar; guarda os últimos 120 */
 const KEY='tabreader.v1';
 const DEFAULT_SETTINGS={theme:'auto',timbre:'sd1',sd1:'Drive-III',baixo:'limpo',sound:true,metro:false,countIn:true,
   rest:1,spacing:'prop',range:'fit',ghost:true,loop:true,vol:{count:70,metro:70,som:70}};
@@ -15,7 +16,7 @@ let data=blank(),saveT=0;
 let remote=null,uid=null;                         // nuvem: adaptador (js/nuvem.js) e usuário
 const dirty={items:new Set(),removed:new Set(),meta:false};
 
-function blank(){return {items:[],ex:{},routine:null,settings:{...DEFAULT_SETTINGS}};}
+function blank(){return {items:[],ex:{},routine:null,study:[],settings:{...DEFAULT_SETTINGS}};}
 function readLocal(){
   try{const raw=localStorage.getItem(KEY);if(raw){const d=JSON.parse(raw);return {...blank(),...d,settings:{...DEFAULT_SETTINGS,...(d.settings||{})}};}}catch(e){}
   return null;
@@ -40,7 +41,7 @@ export async function attachCloud(userId,adapter){
   const {meta,items}=await adapter.load(userId);
   remote=adapter;uid=userId;
   dirty.items.clear();dirty.removed.clear();dirty.meta=false;
-  data={...blank(),ex:(meta&&meta.ex)||{},routine:(meta&&meta.routine)||null,
+  data={...blank(),ex:(meta&&meta.ex)||{},routine:(meta&&meta.routine)||null,study:(meta&&meta.study)||[],
     settings:{...DEFAULT_SETTINGS,...(local&&local.settings||{}),...(meta&&meta.settings||{})},
     items:items.map(normItem).sort((a,b)=>b.openedAt-a.openedAt)};
   return data;
@@ -65,7 +66,7 @@ function flushNow(){
   const r=remote,u=uid,ops=[];
   ids.forEach(id=>{const it=getItem(id);if(it)ops.push(r.saveItem(u,it));});
   rm.forEach(id=>ops.push(r.deleteItem(u,id)));
-  if(meta)ops.push(r.saveMeta(u,{settings:data.settings,ex:data.ex,routine:data.routine}));
+  if(meta)ops.push(r.saveMeta(u,{settings:data.settings,ex:data.ex,routine:data.routine,study:data.study||[]}));
   flushing=Promise.all(ops).catch(e=>{                // falhou: marca de novo para a próxima vez
     ids.forEach(id=>dirty.items.add(id));rm.forEach(id=>dirty.removed.add(id));if(meta)dirty.meta=true;
     if(typeof console!=='undefined')console.warn('TabReader: não salvou na conta',e);
@@ -117,6 +118,27 @@ export function dismissLocal(){const l=readLocal();if(l){l.migratedTo=[...new Se
 export const exSig=p=>p.i==='baixo'?['baixo',p.root,p.kind,p.npb].join('-'):p.i==='bateria'?'bateria-'+p.k:[p.root,p.scale,p.pos,p.pattern,p.npb].join('-');
 export const exProgress=sig=>data.ex[sig]||{best:0,practicedAt:0};
 export function setExProgress(sig,patch){data.ex[sig]={...exProgress(sig),...patch};touchMeta();save();}
+
+/* ---------- dias de estudo (semana no menu da conta) ---------- */
+const pad=n=>String(n).padStart(2,'0');
+export const localDay=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+export const studyDays=()=>data.study||[];
+/* Marca hoje como dia de estudo (uma vez por dia). Devolve true se marcou agora. */
+export function markStudy(now=new Date()){
+  const t=localDay(now),s=data.study||[];if(s.includes(t))return false;
+  data.study=[...s,t].sort().slice(-120);touchMeta();save(true);return true;
+}
+/* Semana de domingo a sábado em volta de `now`: {days:[{date,on,today,future}], count, streak}.
+   streak: dias seguidos até hoje (ou até ontem, se hoje ainda não conta). */
+export function weekOf(days,now=new Date()){
+  const set=new Set(days),t=localDay(now),d0=new Date(now.getFullYear(),now.getMonth(),now.getDate()-now.getDay());
+  const week=[...Array(7).keys()].map(i=>{const d=localDay(new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()+i));
+    return {date:d,on:set.has(d),today:d===t,future:d>t};});
+  let streak=0,c=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  if(!set.has(t))c.setDate(c.getDate()-1);
+  while(set.has(localDay(c))){streak++;c.setDate(c.getDate()-1);}
+  return {days:week,count:week.filter(x=>x.on).length,streak};
+}
 
 /* ---------- rotina de hoje ---------- */
 export const today=()=>new Date().toISOString().slice(0,10);

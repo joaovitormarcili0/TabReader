@@ -40,7 +40,8 @@ Decisões do usuário (30/11/2026): **login obrigatório**, com **e-mail/senha e
 - **Regras** (`firestore.rules`): cada pessoa só lê e escreve a própria pasta; tabs nunca ficam públicas; nome até 120 caracteres e texto até 200 mil; qualquer outro caminho é negado.
 - **Gravação**: só o que mudou, agrupado (~0,8 s); falhou, tenta de novo na próxima gravação; grava também ao sair da página.
 - **Tabs de antes da conta**: se o navegador tinha tabs salvas localmente, Minhas tabs oferece "Levar para a minha conta" (uma vez por conta).
-- **Rotas**: sem login só abrem a chegada (`#/`) e `#/entrar`; o resto leva a `#/entrar?volta=...` e volta depois. A navegação mostra "Entrar" ou as iniciais com o menu da conta (nome, e-mail, Sair).
+- **Rotas**: sem login só abrem a chegada (`#/`) e `#/entrar`; o resto leva a `#/entrar?volta=...` e volta depois. A navegação mostra "Entrar" ou as iniciais com o menu da conta (nome, e-mail, semana de estudo, Sair).
+- **Semana de estudo** (menu da conta): 7 quadrados, de domingo a sábado (D S T Q Q S S). Um dia conta quando a pessoa aperta Tocar e pelo menos 5 notas ou batidas passam (tab, exercício ou Palco; `js/sessao.js` → `store.markStudy`). Dia estudado em vermelho (exceção combinada à regra do vermelho), hoje com contorno, dias futuros tracejados; total da semana e sequência de dias seguidos (`store.weekOf`). Dias no fuso local, salvos na conta (`study`).
 - **Configuração**: `js/firebase-config.js` (hoje `null`). Enquanto for `null`, a tela de login mostra o aviso e o botão **"Continuar no modo local"** (dados só neste navegador), para desenvolver e testar.
 - **Passo a passo para criar o projeto**: [docs/firebase.md](docs/firebase.md).
 - O SDK do Firebase (10.12.2) vem do CDN do Google (`gstatic.com`), carregado só quando há configuração. É a única dependência externa do app.
@@ -186,6 +187,7 @@ Depois do login, tudo na **conta** (Firestore, ver "Contas e nuvem"); no modo lo
 
 - `items`: tabs (`id, title, text, inst, strings, tuning, capo, key, notes, phrases, createdAt, openedAt, practicedAt, done[], best, target, speed, sec`). Estado: Nova (nunca praticada), Em andamento, Dominada (todas as frases).
 - `ex`: progresso dos exercícios por assinatura (`raiz-escala-posição-padrão-ritmo`).
+- `study`: dias de estudo (`AAAA-MM-DD`, fuso local; os últimos 120).
 - `routine`: rotina do dia (data, passos feitos de cada rotina — uma por instrumento —, sequência).
 - `settings`: tema, timbre, modo do SD-1, timbre do baixo, instrumento dos exercícios, som, metrônomo, contagem, volumes (`vol`), respiro, loop, espaçamento, braço, notas do trecho.
 - Migração: a "última tab" da v1 (`lastTab`) vira um item "Última tab (versão anterior)".

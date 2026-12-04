@@ -67,3 +67,24 @@ test('tabs só do navegador vão para a conta uma vez', async ()=>{
   const c2=fakeCloud();await store.attachCloud('outra-conta',c2);
   assert.equal(store.localOnly().length,2);                // outra conta ainda pode receber
 });
+
+test('dias de estudo: marca uma vez por dia, semana de domingo a sábado, sequência e conta', async ()=>{
+  mem.clear();store.load();
+  const qui=new Date(2026,11,3,10);                      // quinta, 03/12/2026
+  assert.equal(store.markStudy(new Date(2026,11,1,9)),true);   // terça
+  assert.equal(store.markStudy(new Date(2026,11,2,23,50)),true);  // quarta, tarde da noite (fuso local)
+  assert.equal(store.markStudy(new Date(2026,11,2,8)),false);     // mesmo dia de novo
+  let w=store.weekOf(store.studyDays(),qui);
+  assert.deepEqual(w.days.map(d=>d.date.slice(8)),['29','30','01','02','03','04','05']);
+  assert.deepEqual(w.days.map(d=>d.on),[false,false,true,true,false,false,false]);
+  assert.equal(w.days[4].today,true);assert.equal(w.days[5].future,true);
+  assert.equal(w.count,2);assert.equal(w.streak,2);       // hoje ainda não conta: vale até ontem
+  store.markStudy(qui);w=store.weekOf(store.studyDays(),qui);
+  assert.equal(w.count,3);assert.equal(w.streak,3);
+  assert.equal(store.weekOf(store.studyDays(),new Date(2026,11,6,10)).streak,0);   // domingo seguinte, pulou sexta e sábado
+  const c=fakeCloud({meta:{study:['2026-12-01']}});
+  await store.attachCloud('u9',c);
+  assert.deepEqual(store.studyDays(),['2026-12-01']);
+  store.markStudy(qui);await store.flush();
+  assert.deepEqual(c.db.meta.study,['2026-12-01','2026-12-03']);
+});

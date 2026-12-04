@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Semana de estudo · protótipo</title>
+<link rel="stylesheet" href="../css/tokens.css"><link rel="stylesheet" href="../css/base.css"><link rel="stylesheet" href="../css/componentes.css"><link rel="stylesheet" href="../css/telas.css">
+<style>
+body{background:var(--bg);color:var(--text);margin:0;min-height:100vh}
+.pbar{font:600 10.5px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;background:var(--accent);color:var(--on-accent);padding:6px var(--gutter)}
+.ctl{max-width:var(--max);margin:300px auto 0;padding:0 var(--gutter);display:flex;flex-direction:column;gap:var(--s3)}
+.ctl .row{display:flex;gap:var(--s3);flex-wrap:wrap;align-items:center}
+.note{font-size:13px;color:var(--text-2);border-left:3px solid var(--line-strong);padding-left:12px;max-width:620px;line-height:1.55}
+
+/* ===== proposta: semana no menu da conta ===== */
+details.acct .pop{min-width:260px}
+.wk{padding:12px 14px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.wk-h{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3)}
+.wk-h span{font:600 10.5px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
+.wk-h b{font:600 13px var(--font-ui);color:var(--text)}
+.wk-d{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;list-style:none;margin:0;padding:0}
+.wk-d li{display:flex;flex-direction:column;align-items:center;gap:5px}
+.wk-d i{display:block;width:100%;aspect-ratio:1;border:1px solid var(--line-strong);background:none}
+.wk-d li.on i{background:var(--accent);border-color:var(--accent)}
+.wk-d li.fut i{border-style:dashed;border-color:var(--line)}
+.wk-d li.hoje i{outline:2px solid var(--text);outline-offset:2px}
+.wk-d small{font:500 10.5px var(--font-mono);color:var(--text-3)}
+.wk-d li.hoje small{color:var(--text);font-weight:700}
+.wk-f{font-size:12px;color:var(--text-2)}
+</style>
+</head>
+<body>
+<div class="pbar">Protótipo · semana de estudo no menu da conta</div>
+<header class="nav">
+  <div class="nav-in">
+    <a class="logo" href="#"><img src="../assets/logo.webp" alt="TabReader" width="168" height="44"></a>
+    <nav class="links" aria-label="Principal">
+      <a href="#" aria-current="page">Minhas tabs</a><a href="#">Exercícios</a><a href="#">Afinar</a>
+    </nav>
+    <div class="acts">
+      <button class="icon-btn" type="button">◐</button>
+      <a class="btn solid" href="#">+ <span class="btn-label">Nova tab</span></a>
+      <details class="menu acct" open>
+        <summary aria-label="Sua conta"><span>JV</span></summary>
+        <div class="pop">
+          <p class="who"><b>Nome do aluno</b><span>aluno@exemplo.com</span></p>
+          <section class="wk" aria-label="Dias de estudo nesta semana">
+            <div class="wk-h"><span>Esta semana</span><b id="cnt"></b></div>
+            <ul class="wk-d" id="days"></ul>
+            <p class="wk-f" id="foot"></p>
+          </section>
+          <button type="button">Sair</button>
+        </div>
+      </details>
+    </div>
+  </div>
+</header>
+
+<div class="ctl">
+  <div class="row">
+    <div class="seg" role="group" aria-label="Tema" id="tema"><button type="button" data-v="dark" aria-pressed="true">Escuro</button><button type="button" data-v="light" aria-pressed="false">Claro</button></div>
+    <div class="seg" role="group" aria-label="Exemplo" id="ex"><button type="button" data-v="meio" aria-pressed="true">3 dias</button><button type="button" data-v="vazia" aria-pressed="false">Começo da semana</button><button type="button" data-v="cheia" aria-pressed="false">Semana completa</button></div>
+  </div>
+  <p class="note">Conta como estudo quando a pessoa aperta Tocar e pelo menos 5 notas (ou batidas) passam, numa tab, num exercício ou no Palco. A semana vai de domingo a sábado; hoje tem contorno, dias que ainda não chegaram ficam tracejados.</p>
+</div>
+
+<script>
+const L=['D','S','T','Q','Q','S','S'],N=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const EX={meio:{hoje:4,on:[1,2,4],seq:'Sequência: 1 dia'},vazia:{hoje:0,on:[],seq:'Toque 5 notas hoje para marcar o dia.'},cheia:{hoje:6,on:[0,1,2,3,4,5,6],seq:'Sequência: 9 dias'}};
+function draw(k){
+  const e=EX[k];
+  days.innerHTML=L.map((l,i)=>{const on=e.on.includes(i),fut=i>e.hoje,hj=i===e.hoje;
+    return `<li class="${on?'on':''}${fut?' fut':''}${hj?' hoje':''}" title="${N[i]}${on?': estudou':fut?'':': sem estudo'}"><i></i><small>${l}</small></li>`;}).join('');
+  cnt.textContent=e.on.length+(e.on.length===1?' dia':' dias');
+  foot.textContent=e.seq;
+}
+function seg(id,fn){document.getElementById(id).onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+  [...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',String(x===b)));fn(b.dataset.v);};}
+seg('tema',v=>document.documentElement.dataset.theme=v);
+seg('ex',draw);
+draw('meio');
+</script>
+</body>
+</html>

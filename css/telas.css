@@ -358,3 +358,19 @@ details.acct .who b{color:var(--text);font:600 14px var(--font-ui)}
 .tabtext-h{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);margin-top:var(--s3);border:1px solid var(--line);border-bottom:0;background:var(--surface);padding:0 0 0 14px}
 .tabtext-h .btn{min-height:44px;border-width:0 0 0 1px;padding:0 var(--s4);font-size:13px}
 .tabtext-h+.tabtext{margin-top:0}
+
+/* semana de estudo (menu da conta): dia estudado em vermelho, exceção combinada com o usuário */
+details.acct .pop{min-width:260px}
+.wk{padding:12px 14px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.wk-h{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s3)}
+.wk-h span{font:600 10.5px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
+.wk-h b{font:600 13px var(--font-ui);color:var(--text)}
+.wk-d{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;list-style:none;margin:0;padding:0}
+.wk-d li{display:flex;flex-direction:column;align-items:center;gap:5px}
+.wk-d i{display:block;width:100%;aspect-ratio:1;border:1px solid var(--line-strong)}
+.wk-d li.on i{background:var(--accent);border-color:var(--accent)}
+.wk-d li.fut i{border-style:dashed;border-color:var(--line)}
+.wk-d li.hoje i{outline:2px solid var(--text);outline-offset:2px}
+.wk-d small{font:500 10.5px var(--font-mono);color:var(--text-3)}
+.wk-d li.hoje small{color:var(--text);font-weight:700}
+.wk-f{font-size:12px;color:var(--text-2)}

@@ -90,6 +90,16 @@ async function signOut(){
   location.hash='#/';route();toast('Você saiu da conta');
 }
 $('#acct').addEventListener('click',e=>{if(e.target.closest('[data-act="sair"]'))signOut();});
+/* Semana de estudo: desenhada ao abrir o menu da conta (dia estudado = quadrado vermelho). */
+const DIA=['domingo','segunda','terça','quarta','quinta','sexta','sábado'],LETRA='DSTQQSS';
+function drawWeek(){
+  const w=store.weekOf(store.studyDays());
+  $('#acctWk').innerHTML=`<div class="wk-h"><span>Esta semana</span><b>${w.count} ${w.count===1?'dia':'dias'}</b></div>
+    <ul class="wk-d">${w.days.map((d,i)=>`<li class="${d.on?'on':''}${d.future?' fut':''}${d.today?' hoje':''}" title="${DIA[i]}${d.on?': estudou':''}">
+      <i></i><small aria-hidden="true">${LETRA[i]}</small><span class="sr-only">${DIA[i]}${d.today?' (hoje)':''}: ${d.on?'estudou':d.future?'ainda não chegou':'sem estudo'}</span></li>`).join('')}</ul>
+    <p class="wk-f">${w.streak?`Sequência: ${w.streak} ${w.streak===1?'dia':'dias'}`:'Toque 5 notas hoje para marcar o dia.'}</p>`;
+}
+$('#acct').addEventListener('toggle',()=>{if($('#acct').open)drawWeek();});
 
 if(nuvem.configured){
   nuvem.onUser(async user=>{
