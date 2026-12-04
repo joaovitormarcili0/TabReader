@@ -150,7 +150,7 @@ Mesmo parser da v1 (detalhes em `docs/historico-v1.md`): trechos de 6 linhas, ca
 - **Loop** de `loopStart()` (1 compasso de contagem, se ligada) a `loopEnd()` (fim do trecho fechado num tempo inteiro + respiro). Na volta a sobra de tempo é mantida.
 - **Metrônomo** agendado no relógio do áudio a partir de uma âncora; acento no 1º tempo do trecho; a contagem clica mesmo com o metrônomo desligado.
 - **Volume** (alto-falante no rodapé da sala): Contagem, Metrônomo e Som, de 0 a 100 (padrão 70; ganho em curva quadrática, 100 ≈ +6 dB). Salvo em `settings.vol` e vale também no Palco. O Som entra depois do limitador; a nota do afinador não depende dele. Soltar o controle da contagem ou do metrônomo toca um clique de amostra.
-- **Velocidade**: tempo-alvo (BPM original da tab, padrão 90; meta da rotina nos exercícios, padrão 80) × porcentagem (40–130%).
+- **Velocidade**: tempo-alvo (BPM original da tab, padrão 90; meta da rotina nos exercícios, padrão 80) × porcentagem (de 40% até chegar a 200 BPM; com 90 BPM, até 222%). Tempo original vai até 200 BPM.
 - **Treino progressivo**: começa em 60% e sobe 5% a cada volta completa, até 100%.
 - **Progresso**: cada volta completa registra "praticada" e o **melhor BPM**; nas tabs, "Marcar trecho como dominado" marca/desmarca as frases do trecho. O trecho em que parou é lembrado.
 

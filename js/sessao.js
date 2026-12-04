@@ -58,7 +58,7 @@ export function open(sub){
     store.updateItem(it.id,{openedAt:Date.now(),notes:parsed.steps.reduce((s,x)=>s+x.notes.length,0),phrases:phrases.length,key:k,inst,
       ...(inst==='baixo'?{strings:parsed.strings}:{}),...(drum?{}:{tuning:parsed.tuning,capo})});
     ctx={sub,kind:'tab',inst,item:it,title:it.title,text:it.text,parsed,phrases,key:k?k.pc:0,minor:k?k.minor:null,scale:null,
-      target:it.target||90,speed:it.speed||100,label:'fret',back:'#/tabs',backLabel:'Minhas tabs'};
+      target:Math.min(BPM_MAX,it.target||90),speed:it.speed||100,label:'fret',back:'#/tabs',backLabel:'Minhas tabs'};
   }else if(sub.startsWith('exercicio')){
     const {params,inst,rot,prog}=parseExQuery(sub.split('?')[1]||'');
     let ex;
@@ -107,14 +107,17 @@ export function setTuning(tuning,capo){
 }
 
 /* ---------- velocidade ---------- */
-export const bpm=()=>Math.round(cur.target*cur.speed/100);
+/* 100% = tempo-alvo; dá para subir até BPM_MAX (200), seja qual for o tempo-alvo. */
+export const BPM_MAX=200;
+export const maxSpeed=()=>Math.max(100,Math.floor(BPM_MAX*100/cur.target));
+export const bpm=()=>Math.min(BPM_MAX,Math.round(cur.target*cur.speed/100));
 export function setSpeed(pct){
-  cur.speed=Math.max(40,Math.min(130,Math.round(pct)));player.setBpm(bpm());
+  cur.speed=Math.max(40,Math.min(maxSpeed(),Math.round(pct)));player.setBpm(bpm());
   if(cur.kind==='tab')store.updateItem(cur.item.id,{speed:cur.speed});
 }
 export function setTarget(b){
-  cur.target=Math.max(30,Math.min(300,Math.round(b)));player.setBpm(bpm());
-  if(cur.kind==='tab')store.updateItem(cur.item.id,{target:cur.target});
+  cur.target=Math.max(30,Math.min(BPM_MAX,Math.round(b)));cur.speed=Math.min(cur.speed,maxSpeed());player.setBpm(bpm());
+  if(cur.kind==='tab')store.updateItem(cur.item.id,{target:cur.target,speed:cur.speed});
 }
 
 /* ---------- trecho e progresso ---------- */

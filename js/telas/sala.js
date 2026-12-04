@@ -73,7 +73,8 @@ export function render(view,sub){
       </div>
       <div class="tempo">
         <span class="v"><b id="pct"></b><span id="bpmTxt"></span></span>
-        <input type="range" id="speed" min="40" max="130" step="5" aria-label="Velocidade em porcentagem">
+        <input type="range" id="speed" min="40" max="222" step="1" list="spdMarks" aria-label="Velocidade em porcentagem (100% = tempo original)">
+        <datalist id="spdMarks"><option value="100"></option></datalist>
       </div>
       <div class="chips">
         <button class="chip" data-k="loop" aria-pressed="${S.loop}">Loop</button>
@@ -186,7 +187,7 @@ export function render(view,sub){
   const bPlay=$('#bPlay',view),speed=$('#speed',view);
   const setPlayIcon=()=>{bPlay.innerHTML=P.playing?PAUSE:PLAY;bPlay.setAttribute('aria-label',P.playing?'Pausar (espaço)':'Tocar (espaço)');};
   function drawSpeed(){
-    speed.value=ctx.speed;
+    speed.max=sess.maxSpeed();speed.value=ctx.speed;   // até 200 BPM
     $('#pct',view).textContent=ctx.speed+'%';
     $('#bpmTxt',view).textContent=`${sess.bpm()} de ${ctx.target} BPM`;
   }
@@ -255,7 +256,7 @@ export function render(view,sub){
       ${drum?'':`<div class="field"><span class="label">Dentro das notas</span>${segHtml('label',[['fret','Casa'],['degree','Grau'],['name','Nota']],ctx.label,'Dentro das notas')}</div>`}
       <label class="field" id="fKey" ${isTab&&!drum&&ctx.label==='degree'?'':'hidden'}><span class="label">Tom (para os graus)</span>
         <select class="select" id="dKey">${EX_NOTE_PT.map((n,i)=>`<option value="${i}" ${i===ctx.key?'selected':''}>${n} (${EX_NOTE[i]})</option>`).join('')}</select></label>
-      <label class="field"><span class="label">Tempo original (BPM)</span><input class="input" type="number" id="dTarget" min="30" max="300" value="${ctx.target}"></label>
+      <label class="field"><span class="label">Tempo original (BPM)</span><input class="input" type="number" id="dTarget" min="30" max="200" value="${ctx.target}"></label>
       <div class="field"><span class="label">Respiro entre repetições</span>${segHtml('rest',[['0','Nenhum'],['1','1 tempo'],['2','2 tempos'],['4','1 compasso']],S.rest,'Respiro')}</div>
       ${isTab?`<div class="field"><span class="label">${drum?'Colunas por tempo (4 = semicolcheias)':'Colunas por tempo'}</span>${segHtml('cpb',[['2','2'],['4','4'],['8','8']],P.cpb,'Colunas por tempo')}</div>
       ${drum?'':`<div class="field"><span class="label">Espaçamento</span>${segHtml('spacing',[['prop','Proporcional à tab'],['uni','Uniforme']],S.spacing,'Espaçamento')}</div>`}`:''}
