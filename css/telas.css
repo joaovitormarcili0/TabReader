@@ -259,7 +259,7 @@ body[data-auth="out"] .nav .links,body[data-auth="out"] .only-in,body[data-auth=
 
 /* menu da conta */
 details.acct summary{width:44px;height:44px;border-radius:50%;background:var(--text);color:var(--bg);font:600 14px var(--font-display);display:grid;place-items:center}
-details.acct .pop{min-width:220px}
+details.acct .pop{min-width:220px;top:calc(100% + var(--s3))}   /* respiro entre o avatar e o menu */
 details.acct .who{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--text-2)}
 details.acct .who b{color:var(--text);font:600 14px var(--font-ui)}
 
